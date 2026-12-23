@@ -1,7 +1,7 @@
 // RESORAKI: wyścigi zabawkowych aut po podłodze, piasku i biurku. Dwa pierwsze miejsca dają awans.
 import { digits } from '../px.js';
 const W = 160, H = 200, HUD = 14, SIZE = 480, CELL = 2, GN = SIZE / CELL, HALF = 24, LAPS = 3, STEP = 6;
-const STEER = 3.1, ASSIST = 1.8;                    // skręt gracza i prostowanie auta wzdłuż toru, w rad/s
+const STEER = 3.1, ASSIST = 1.8, HELP = 0.3;        // skręt gracza i prostowanie auta wzdłuż toru, w rad/s; HELP: ile sekund prostuje
 const RIVALS = [0.76, 0.85, 0.91], VMAX = 88;
 const PAINT = [['#e8463c', '#ffd2c8'], ['#3f86d8', '#cfe6ff'], ['#f0b83c', '#fff1c0'], ['#6fbf6a', '#dcf5d6']];
 const TRACKS = [
@@ -104,7 +104,7 @@ export default {
       buildTrack();
       cars = PAINT.map((c, i) => {
         const k = i === 0 ? 3 : i - 1, p = line[line.length - 5 - k * 4], off = k % 2 ? 9 : -9;
-        return { me: i === 0, c, x: p.x - Math.sin(p.a) * off, y: p.y + Math.cos(p.a) * off, h: p.a, vx: 0, vy: 0, i: line.length - 5 - k * 4, lap: -1, slip: 0, st: 0, away: 0, lane: off,
+        return { me: i === 0, c, x: p.x - Math.sin(p.a) * off, y: p.y + Math.cos(p.a) * off, h: p.a, vx: 0, vy: 0, i: line.length - 5 - k * 4, lap: -1, slip: 0, st: 0, bend: 0, help: 0, away: 0, lane: off,
           top: VMAX * Math.min(1.02, RIVALS[o.foe] + race * 0.015) * (1 - (i - 1) * 0.025), done: 0 };
       });
       dust = []; turbo = 1; phase = 'ready'; clock = 2.4; place = 4; lost = 0;
@@ -119,13 +119,17 @@ export default {
       const off = depth(c.x, c.y) > HALF + 2;
       let fw = c.vx * Math.cos(c.h) + c.vy * Math.sin(c.h);
       if (steer !== null) {
-        c.st += clamp(steer - c.st, -16 * dt, 16 * dt);                          // kierownica rusza płynnie, także z krzyżaka
-        // Bez skręcania auto samo lekko układa się wzdłuż toru.
+        // Kierownica szybko dochodzi do połowy, a do końca dopiero przy trzymaniu: krótkie naciśnięcie krzyżaka skręca łagodnie jak gałka.
+        const wheel = c.st * steer > 0 && Math.abs(c.st) >= 0.5 && Math.abs(steer) > Math.abs(c.st) ? 1.5 : 16;
+        c.st += clamp(steer - c.st, -wheel * dt, wheel * dt);
+        c.bend += (c.st - c.bend) * Math.min(1, dt);                             // średni skręt: to on zwalnia auto, nie pojedyncze naciśnięcia
+        // Chwilę po puszczeniu kierownicy auto samo układa się wzdłuż toru. Dłużej nie, bo sam gaz wygrywałby wyścigi.
+        c.help = Math.abs(steer) < 0.15 ? c.help - dt : HELP;
         const road = wrap(line[(c.i + 3) % line.length].a - c.h);
-        if (Math.abs(steer) < 0.15 && fw > 15 && Math.abs(road) < 1) c.h += clamp(road, -ASSIST * dt, ASSIST * dt);
+        if (Math.abs(steer) < 0.15 && c.help > 0 && fw > 15 && Math.abs(road) < 1) c.h += clamp(road, -ASSIST * dt, ASSIST * dt);
         c.h += c.st * STEER * clamp(fw / 35, fw < -4 ? -0.6 : 0.3, 1) * (c.slip > 0 ? 0.5 : 1) * dt;
       } else if (gas > 0.05) c.h += clamp(wrap(Math.atan2(ty, tx) - c.h), -4.6 * dt, 4.6 * dt) * (c.slip > 0 ? 0.35 : 1);
-      const top = (c.me ? VMAX : c.top) * gas * (off ? 0.55 : 1) * (boost ? 1.45 : 1) * (1 - 0.2 * Math.abs(c.st));
+      const top = (c.me ? VMAX : c.top) * gas * (off ? 0.55 : 1) * (boost ? 1.45 : 1) * (1 - 0.25 * Math.abs(c.bend));
       const cos = Math.cos(c.h), sin = Math.sin(c.h);
       fw = c.vx * cos + c.vy * sin;
       let sd = -c.vx * sin + c.vy * cos;
