@@ -18,7 +18,7 @@ i otwórz http://localhost:8000 (moduły JS nie działają z `file://`).
 
 Joystick (albo krzyżak, do wyboru w menu) i przycisk A, albo palec na ekranie. Klawiatura: strzałki/WASD, spacja (akcja), P (pauza), M (dźwięk), Esc (pauza, potem menu).
 
-Wibracje włącza się i wyłącza w menu oraz na ekranie startu i pauzy. Pełne wibracje działają na Androidzie. Safari na iPhonie nie udostępnia ich stronom, więc tam możliwe jest najwyżej stuknięcie przy przyciskach.
+Wibracje włącza się i wyłącza w menu oraz na ekranie startu i pauzy. Działają na Androidzie. Safari na iPhonie nie udostępnia ich stronom, więc przełącznik jest tam ukryty.
 
 ## Nowa gra
 

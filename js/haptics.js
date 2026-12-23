@@ -4,10 +4,9 @@ const KINDS = {
   level: [[25, 45, 25, 45, 50], 3], hurt: [[45, 35, 90], 4], over: [[60, 40, 60, 40, 140], 5], record: [[30, 40, 30, 40, 30, 40, 120], 5],
 };
 const canVibrate = 'vibrate' in navigator;
-// Safari nie ma navigator.vibrate. Natywny przełącznik daje tam lekkie stuknięcie, ale tylko podczas tapnięcia.
-const canSwitch = !canVibrate && 'switch' in HTMLInputElement.prototype;
-export const supported = canVibrate || canSwitch;
-let on = true, until = 0, level = 0, label;
+// Safari na iPhonie nie ma navigator.vibrate, więc przełącznik jest tam ukryty.
+export const supported = canVibrate;
+let on = true, until = 0, level = 0;
 
 export function setHaptics(v) { on = v; if (!v) stopHaptics(); }
 export function stopHaptics() { until = 0; if (canVibrate) navigator.vibrate(0); }
@@ -17,13 +16,4 @@ export function buzz(kind) {
   if (now < until && prio < level) return;
   level = prio; until = now + [pattern].flat().reduce((a, b) => a + b, 0);
   navigator.vibrate(pattern);
-}
-export function clickTick() {
-  if (!on || !canSwitch) return;
-  if (!label) {
-    label = document.createElement('label'); label.ariaHidden = 'true'; label.style.display = 'none';
-    const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', '');
-    label.append(i); document.head.append(label);
-  }
-  label.click();
 }

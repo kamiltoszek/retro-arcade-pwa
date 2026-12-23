@@ -1,6 +1,6 @@
 import games from './games/index.js';
 import { beep, setSound, unlock } from './sound.js';
-import { buzz, clickTick, setHaptics, stopHaptics, supported } from './haptics.js';
+import { buzz, setHaptics, stopHaptics, supported } from './haptics.js';
 
 const $ = id => document.getElementById(id);
 const cv = $('cv'), cx = cv.getContext('2d'), scr = $('scr'), ov = $('ov'), menu = $('menu');
@@ -273,9 +273,8 @@ document.addEventListener('keyup', e => {
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'run') pause(); });
 addEventListener('blur', release);
 
-// Tyknięcie przy każdym przycisku, od razu przy dotknięciu (na iOS dopiero przy click).
+// Tyknięcie przy każdym przycisku, od razu przy dotknięciu.
 document.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && e.target.closest('button:enabled')) buzz('tap'); });
-document.addEventListener('click', e => { if (e.target.closest?.('button')) clickTick(); });
 
 let vib = store.get('arcade.haptics', true);
 const syncVib = () => {
