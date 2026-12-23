@@ -34,8 +34,9 @@ function route() {
   const d = games.find(g => '#' + g.id === location.hash) ?? null;
   release(); def = d; game = null;
   menu.hidden = !!d; ov.hidden = !d;
-  $('scores').hidden = $('home').hidden = $('pause').hidden = !d;
-  scr.style.setProperty('--ratio', d?.ratio ?? 1);
+  // Obudowa ma wyglądać tak samo w menu i w każdej grze: przyciski gasną, ale nie znikają.
+  $('home').disabled = $('pause').disabled = !d;
+  $('scores').style.visibility = d ? '' : 'hidden';
   cv.classList.toggle('pixel', !!d?.pixel);
   if (!d) { state = 'list'; $('actL').textContent = 'wybierz'; document.title = 'Retro Arcade'; renderList(); return; }
   sel = games.indexOf(d); document.title = d.title + ' · Retro Arcade';

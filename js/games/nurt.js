@@ -9,7 +9,7 @@ const toward = (v, t, d) => v + clamp(t - v, -d, d);
 export default {
   id: 'nurt', title: 'NURT', tagline: 'nocny spływ',
   help: 'zbieraj świecące lilie, omijaj wiry, rozbijaj lód. bez energii gaśnie światło',
-  ratio: W / H, pixel: [W, H], touch: 'drag', action: 'strzał',
+  pixel: [W, H], touch: 'drag', action: 'strzał',
   options: [{ key: 'tempo', label: 'Nurt', def: 1, values: [[0, 'leniwy'], [1, 'żwawy'], [2, 'rwący']] }],
   bestKey: o => String(o.tempo),
   icon: ['##........##', '###...#...##', '##...###..##', '#....#.#..##', '#...##.##.##', '##..##.##..#', '##..#####..#', '###..###...#', '##.........#', '##...#.#..##', '#...#...#.##', '#.........##'],
