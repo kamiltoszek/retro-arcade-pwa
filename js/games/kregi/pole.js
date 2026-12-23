@@ -16,6 +16,8 @@ export const get = (B, id) => B.units.find(u => u.id === id);
 export const mine = B => B.units.filter(u => u.me && !u.dead);
 export const foes = B => B.units.filter(u => !u.me && !u.dead);
 export const unitAt = (B, x, y) => B.units.find(u => !u.dead && u.x === x && u.y === y);
+export const has = (u, k) => !!u.tal?.includes(k);
+export const scar = (u, k) => u.scars?.find(s => s.k === k);
 export const spec = u => u.me ? CLS[u.kind] : FOES[u.kind];
 const solid = (B, x, y) => !inside(x, y) || coverAt(B, x, y) > 0 || B.fire[ix(x, y)] > 0 || B.folk.some(f => !f.st && f.x === x && f.y === y);
 
@@ -45,7 +47,7 @@ export function line(B, a, b) {
 }
 export const lit = (B, u) => ALL.some(([dx, dy]) => inside(u.x + dx, u.y + dy) && B.fire[ix(u.x + dx, u.y + dy)] > 0);
 export const hidden = (B, u) => wheat(B, u.x, u.y) && !u.shown && !lit(B, u);     // w zbożu widać dopiero z 3 pól
-export const sees = (B, a, b) => far(a, b) <= (lit(B, b) ? 14 : hidden(B, b) ? 3 : a.sight) && line(B, a, b);
+export const sees = (B, a, b) => far(a, b) <= (lit(B, b) ? 14 : hidden(B, b) ? has(b, 'lek') ? 2 : 3 : a.sight) && line(B, a, b);
 export const enemies = (B, u) => u.me ? foes(B) : mine(B);
 export const targets = (B, u) => enemies(B, u).filter(e => sees(B, u, e));
 export const visible = (B, f) => mine(B).some(s => sees(B, s, f));
@@ -57,14 +59,16 @@ export function cover(B, t, from) {
   return c;
 }
 export function chance(B, a, b, bonus = 0) {
-  const s = spec(a), d = far(a, b), talent = b.me && b.kind === 'zwi' && b.rank >= 2;
-  let p = a.aim + s.range(d) + bonus - (talent ? 10 : 0);
-  if (!s.melee) p -= [0, 20, 36][cover(B, b, a)] + (wheat(B, b.x, b.y) ? 8 : 0);
+  const s = spec(a), d = far(a, b);
+  let p = a.aim + s.range(d) + bonus - (has(b, 'uni') ? 10 : 0) + (scar(a, 'zaw')?.foe === b.kind ? 12 : 0) - (scar(a, 'ogn') && lit(B, a) ? 15 : 0);
+  if (!s.melee) p -= [0, 20, 36][cover(B, b, a)] * (has(a, 'prz') ? 0.5 : 1) + (wheat(B, b.x, b.y) ? 8 : 0);
   if (!b.me && !b.on) p += 20;
   return Math.round(Math.max(5, Math.min(95, p)));
 }
 // Zaskoczony albo odsłonięty cel obrywa mocniej.
-export const crit = (B, a, b) => !b.me && !b.on ? 80 : spec(a).melee ? 0 : cover(B, b, a) ? 5 : 35;
+export const crit = (B, a, b) => !b.me && !b.on ? 80 : spec(a).melee ? 0 : cover(B, b, a) ? 5 : has(a, 'sla') ? 65 : 35;
+// Dodatkowe obrażenia z talentów, zależne od celu.
+export const extra = (a, b) => (has(a, 'doj') && far(a, b) <= 2 ? 2 : 0) + (has(a, 'zas') && !b.on ? 2 : 0);
 
 /* ---------- ruch ---------- */
 // Zasięg w pół-polach: prosto 2, na ukos 3. Wynik: mapa pole → { c, p: skąd }.
@@ -121,13 +125,22 @@ function makeFoe(B, kind, x, y, pod, aim) {
   const f = FOES[kind];
   return { id: B.next++, me: false, kind, name: f.name, x, y, hp: f.hp, max: f.hp, aim: f.aim + aim, mob: f.mob * 2, dmg: f.dmg, sight: 8, acts: 0, on: false, pod, cd: 0, watch: false, shown: false, dead: false, stun: 0 };
 }
+// Liczby żołnierza z klasy, stopnia, talentów, blizn i warsztatu. Z nich korzysta też karta w ekranach.
+export function stats(m, up = {}) {
+  const c = CLS[m.cls];
+  return {
+    max: c.hp + (m.rank > 0) + (m.rank > 2) + (up.kam ? 2 : 0) + (has(m, 'twa') ? 3 : 0), aim: c.aim + m.rank * 3 + (up.cel ? 7 : 0) + (has(m, 'rek') ? 10 : 0) - (scar(m, 'rec') ? 6 : 0),
+    mob: c.mob * 2 - (scar(m, 'kul') ? 2 : 0), dmg: c.dmg.map(d => d + (up.amu ? 1 : 0)), sight: 8 + (up.lat ? 2 : 0) + (has(m, 'dal') ? 2 : 0) + (scar(m, 'nie') ? 1 : 0),
+    gren: (up.gra ? 2 : 1) + (has(m, 'gra') ? 1 : 0), med: has(m, 'tor') ? 5 : 3,
+  };
+}
 // men: ludzie z kampanii, list: rodzaje obcych, o: { aim, up }.
 export function newBattle(kind, men, list, o = {}) {
   const B = Object.assign(makeField(kind), { kind, next: 1, round: 1, side: 'my', q: [], spores: [], rust: [], end: '', left: kind === 'siew' ? ROUNDS : 0, aim: o.aim ?? 0, saved: 0, pts: 0 }), up = o.up ?? {};
   men.forEach((m, i) => {
-    const c = CLS[m.cls], hp = c.hp + (m.rank > 0) + (m.rank > 2) + (up.kam ? 2 : 0);
-    B.units.push({ id: B.next++, me: true, man: m.id, kind: m.cls, name: m.n, rank: m.rank, x: 2 + i * 2, y: 18 + i % 2, hp, max: hp, aim: c.aim + m.rank * 3 + (up.cel ? 7 : 0), mob: c.mob * 2,
-      dmg: c.dmg.map(d => d + (up.amu ? 1 : 0)), sight: 8 + (up.lat ? 2 : 0) + (m.cls === 'mys' && m.rank >= 2 ? 2 : 0), acts: 2, gren: up.gra ? 2 : 1, med: 3, cd: 0, kills: 0, watch: false, shown: false, dead: false, stun: 0 });
+    const s = stats(m, up);
+    B.units.push({ id: B.next++, me: true, man: m.id, kind: m.cls, name: m.n, rank: m.rank, x: 2 + i * 2, y: 18 + i % 2, hp: s.max, ...s,
+      tal: m.tal ?? [], scars: m.scars ?? [], acts: 2, cd: 0, kills: 0, watch: false, shown: false, dead: false, stun: 0 });
   });
   // Odstęp między ludźmi maleje z każdą próbą, bo na ciasnym polu czwarta osoba mogłaby się nie zmieścić.
   if (kind === 'lud') for (let gap = 3; B.folk.length < 4; gap -= 0.01) {
@@ -145,17 +158,18 @@ export function newBattle(kind, men, list, o = {}) {
 }
 
 /* ---------- rozkazy gracza ---------- */
+const cool = u => CLS[u.kind].cd - (has(u, 'zam') ? 1 : 0);
 export const idle = B => B.side === 'my' && !B.q.length && !B.end;
 export function go(B, u, to, free = false) {
   const r = reach(B, u, free ? u.mob : u.mob * u.acts), path = route(r, to);
   if (!path.length) return false;
-  if (free) { u.cd = CLS[u.kind].cd; } B.q.push({ k: 'go', u: u.id, path, free }); return true;
+  if (free) u.cd = cool(u); B.q.push({ k: 'go', u: u.id, path, free }); return true;
 }
-export const aimBonus = (u, how) => how === 'mierz' ? 25 : how === 'seria' ? -12 : u.kind === 'mys' && u.acts < 2 ? -15 : 0;
+export const aimBonus = (u, how) => (how === 'mierz' ? 25 : how === 'seria' ? -12 : u.kind === 'mys' && u.acts < 2 && !has(u, 'spo') ? -15 : 0) + (has(u, 'ste') && u.acts > 1 ? 8 : 0);
 export function shoot(B, u, e, how = '') {
   if (u.acts < 1 || !sees(B, u, e)) return false;
   const bonus = aimBonus(u, how), o = { k: 'shoot', a: u.id, b: e.id, bonus, more: how === 'mierz' ? 2 : 0 };
-  if (how) u.cd = CLS[u.kind].cd;
+  if (how) u.cd = cool(u);
   u.acts = u.kind === 'sie' && !u.me ? u.acts - 1 : 0; B.q.push(o); if (how === 'seria') B.q.push({ ...o }); return true;
 }
 export const THROW = 6;
@@ -167,7 +181,7 @@ export function watch(B, u) { if (u.acts < 1) return false; u.watch = true; u.ac
 export const patient = (B, u) => mine(B).filter(m => near(u, m) && m.hp < m.max).sort((a, b) => a.hp / a.max - b.hp / b.max)[0];
 export function heal(B, u) {
   const m = patient(B, u); if (!m || !u.med || u.acts < 1) return false;
-  const n = Math.min(m.max - m.hp, u.rank >= 2 ? 6 : 4); u.med--; u.acts--; m.hp += n; B.q.push({ k: 'fx', fx: { k: 'heal', x: m.x, y: m.y, n, t: 0.5 } }); return true;
+  const n = Math.min(m.max - m.hp, has(u, 'lec') ? 6 : 4); u.med--; u.acts--; m.hp += n; if (has(u, 'ada') && m !== u) m.acts = Math.min(2, m.acts + 1); B.q.push({ k: 'fx', fx: { k: 'heal', x: m.x, y: m.y, n, t: 0.5 } }); return true;
 }
 // Czynność przy celu zadania: człowiek w polu albo siewnik obok żołnierza.
 export function use(B, u) {
@@ -189,12 +203,12 @@ export function endTurn(B) {
 }
 function newRound(B) {
   B.round++; B.side = 'my';
-  for (const u of mine(B)) { u.acts = u.stun ? 1 : 2; u.stun = 0; u.watch = u.shown = false; if (u.cd) u.cd--; }
+  for (const u of mine(B)) { u.acts = u.stun ? 1 : 2; u.stun = 0; u.again = false; u.watch = u.shown = false; if (u.cd) u.cd--; }
   // Ogień: pali stojących, przeskakuje na sąsiednie zboże, po dwóch turach gaśnie.
   const old = [...B.fire];
   old.forEach((f, i) => {
     if (!f) return;
-    const x = i % W, y = i / W | 0, u = unitAt(B, x, y); if (u) hurt(B, u, 2);
+    const x = i % W, y = i / W | 0, u = unitAt(B, x, y); if (u) hurt(B, u, 2, null, 'ogien');
     for (const [dx, dy] of DIRS) if (inside(x + dx, y + dy) && !old[ix(x + dx, y + dy)]) ignite(B, x + dx, y + dy, 0.55);
     if (--B.fire[i] <= 0) { B.fire[i] = 0; B.t[i] = ','; }
   });
@@ -205,10 +219,11 @@ function newRound(B) {
 /* ---------- skutki ---------- */
 function ignite(B, x, y, p) { const i = ix(x, y), f = TILE[B.t[i]].fire; if (f && !B.fire[i] && !B.folk.some(q => !q.st && q.x === x && q.y === y) && Math.random() < f * p * 1.4) B.fire[i] = 2; }
 function wreck(B, x, y) { const i = ix(x, y), s = TILE[B.t[i]]; if (s.cover && !s.hard) { B.t[i] = ','; return true; } return false; }
-function hurt(B, u, n, by) {
+// why: od czego padł, dla blizn i tablicy poległych.
+function hurt(B, u, n, by, why = by && !by.me ? by.kind : '') {
   u.hp -= n; if (!u.me && !u.on) alert(B, u.pod);
   if (u.hp > 0) return;
-  u.hp = 0; u.dead = true; u.watch = false; if (by?.me) by.kills++; if (!u.me) B.pts += FOES[u.kind].pts;
+  u.hp = 0; u.dead = true; u.watch = false; u.fell = why; if (by?.me && !u.me) { by.kills++; if (has(by, 'cio') && !by.again && B.side === 'my') { by.again = true; by.acts = Math.max(1, by.acts); } } if (!u.me) B.pts += FOES[u.kind].pts;
   B.q.push({ k: 'fx', fx: { k: 'dead', u: u.id, x: u.x, y: u.y, me: u.me, name: u.name, t: 0.5 } });
 }
 const threatSpots = (B, u) => enemies(B, u).filter(e => far(u, e) < 13);
@@ -250,7 +265,7 @@ const RUN = {
       // Niczego nieświadomy obcy w zasięgu wzroku: stajemy, żeby gracz mógł urządzić zasadzkę.
       if (foes(B).some(f => !f.on && !known.includes(f.id) && visible(B, f))) B.q = B.q.filter(q => q !== o);
     } else if (!u.on && mine(B).some(s => sees(B, u, s))) { B.q = B.q.filter(q => q !== o); alert(B, u.pod); }
-    for (const e of enemies(B, u)) if (e.watch && sees(B, e, u)) { e.watch = false; B.q.unshift({ k: 'shoot', a: e.id, b: u.id, react: true, bonus: e.me && e.kind === 'str' && e.rank >= 2 ? 0 : -15 }); }
+    for (const e of enemies(B, u)) if (e.watch && sees(B, e, u)) { e.watch = false; B.q.unshift({ k: 'shoot', a: e.id, b: u.id, react: true, bonus: has(e, 'czu') ? 0 : -15 }); }
     if (!u.me && !was && !visible(B, u)) {
       if (wheat(B, x, y) && mine(B).some(s => far(s, u) < 10)) { B.rust.push({ x, y }); if (B.rust.length > 12) B.rust.shift(); return { k: 'rust', x, y, t: 0.12 }; }
       return { k: 'go', u: u.id, fx: px, fy: py, t: 0 };
@@ -260,7 +275,7 @@ const RUN = {
   shoot(B, o) {
     const a = get(B, o.a), b = get(B, o.b); if (!a || !b || a.dead || b.dead) return null;
     const p = chance(B, a, b, o.bonus), hit = Math.random() * 100 < p, crt = hit && Math.random() * 100 < crit(B, a, b);
-    const n = hit ? int(...a.dmg) + (o.more ?? 0) + (crt ? 2 : 0) : 0, c = cover(B, b, a), fx = { k: spec(a).melee ? 'cut' : 'shot', a: a.id, ax: a.x, ay: a.y, x: b.x, y: b.y, hit, n, crit: crt, react: !!o.react, me: a.me, t: 0.55 };
+    const n = hit ? int(...a.dmg) + (o.more ?? 0) + (crt ? 2 : 0) + extra(a, b) : 0, c = cover(B, b, a), fx = { k: spec(a).melee ? 'cut' : 'shot', a: a.id, ax: a.x, ay: a.y, x: b.x, y: b.y, hit, n, crit: crt, react: !!o.react, me: a.me, t: 0.55 };
     a.shown = true;
     if (hit) { hurt(B, b, n, a); if (a.kind === 'sta' && !b.dead) b.stun = 1; }
     else {
@@ -280,7 +295,7 @@ const RUN = {
     const by = get(B, o.u), hits = [];
     for (let y = o.y - 1; y <= o.y + 1; y++) for (let x = o.x - 1; x <= o.x + 1; x++) {
       if (!inside(x, y)) continue;
-      const u = unitAt(B, x, y); if (u && !(o.foe && !u.me)) { hits.push([x, y, o.n]); hurt(B, u, o.n, by); }
+      const u = unitAt(B, x, y); if (u && !(o.foe && !u.me)) { hits.push([x, y, o.n]); hurt(B, u, o.n, by, o.foe ? 'pur' : ''); }
       if (!o.foe) for (const f of B.folk) if (!f.st && f.x === x && f.y === y) f.st = 2;
       if (!TILE[B.t[ix(x, y)]].fire || !o.fire) wreck(B, x, y); else { ignite(B, x, y, 1); if (!B.fire[ix(x, y)]) wreck(B, x, y); }
     }

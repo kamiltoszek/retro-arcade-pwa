@@ -1,0 +1,38 @@
+# Kręgi: roadmapa
+
+Walka jest gotowa: osłony, zboże, ogień, czuwanie. Rozbudowujemy przede wszystkim to, co dzieje się między bitwami.
+
+**Wznawianie w nowej sesji:** znajdź pierwszy nieodhaczony punkt i napisz plan fazy w `docs/kregi/faza-N.md`. Kolejność: plan → implementacja → `node tools/smoke.mjs` i `node tools/kregi.mjs` → bot → przeglądarka → odhaczenie tutaj.
+
+## Filary
+
+1. **Ludzie mają historię.** Strata kogoś ma boleć, a dwie drużyny mają się od siebie różnić.
+2. **Każda noc to wybór z kosztem.** Pomoc jednej wsi oznacza zaniedbanie drugiej.
+3. **Bitwa zostaje prosta.** Żadnych nowych przycisków w bitwie ani plecaka z ekwipunkiem. Nowa zasada mieści się w jednej linijce.
+
+## Faza 1: ludzie
+
+- [x] Wybór jednego z dwóch talentów przy pierwszych trzech awansach
+- [x] Blizny po ciężkich ranach, zależne od przyczyny
+- [x] Karta osoby i tablica poległych
+- [x] Migracja zapisów v1
+
+## Faza 2: noce i wsie
+
+- [ ] Każda wieś daje coś, dopóki stoi (np. Stary Młyn pieniądze, Podlesie myśliwych, Mokra leczenie); widać to przed wyborem sygnału
+- [ ] Warunki bitwy: mgła, deszcz (ogień gaśnie), susza (ogień szaleje), pełnia
+
+**Gotowe, gdy:** wybór wsi zależy od stanu drużyny, a nie tylko od rodzaju zadania.
+
+## Faza 3: zadania i obcy
+
+- [ ] Nowe zadania: obrona zagrody, eskorta wozu, wypad po próbkę
+- [ ] 2–3 obcy wymuszający inną taktykę, np. kret spod ziemi, wrona zdradzająca pozycję w zbożu
+
+**Gotowe, gdy:** każdego nowego obcego da się pokonać co najmniej dwoma sposobami.
+
+## Faza 4: dłuższa kampania
+
+- [ ] Trzy akty, każdy z mini-bossem
+- [ ] Siewca reaguje na styl gracza, np. po częstym paleniu pól przysyła obcych odpornych na ogień
+- [ ] Nowy `bestKey`, bo zmieni się długość gry i wyniki

@@ -1,12 +1,33 @@
 // Kampania Kręgów: noce, wsie, ludzie, warsztat. Bez rysowania; stan S to czysty JSON.
-import { CLS, RANKS, PEOPLE, FOES, KINDS, TROP, CIRCLES, LOST, VILLAGES, UPS, HIRE, LEVELS, SQUAD, ROSTER } from './dane.js';
+import { CLS, RANKS, PEOPLE, FOES, KINDS, TROP, CIRCLES, LOST, VILLAGES, UPS, HIRE, LEVELS, SQUAD, ROSTER, TALENTS, COMMON, SCARS, MAXSCARS } from './dane.js';
 import { int, pick, newBattle } from './pole.js';
 
 export const shuffle = a => { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [r[i], r[j]] = [r[j], r[i]]; } return r; };
 export const rank = m => RANKS.reduce((a, r, i) => m.xp >= r[1] ? i : a, 0);
 function person(S, cls) {
-  const free = PEOPLE.filter(n => !S.men.some(m => m.n === n) && !S.dead.includes(n));
-  return { id: S.next++, n: pick(free.length ? free : PEOPLE), cls, xp: 0, k: 0, rest: 0, in: false };
+  const free = PEOPLE.filter(n => !S.men.some(m => m.n === n) && !S.dead.some(d => d.n === n));
+  return { id: S.next++, n: pick(free.length ? free : PEOPLE), cls, xp: 0, k: 0, rest: 0, in: false, tal: [], scars: [] };
+}
+/* ---------- talenty i blizny ---------- */
+export const tiers = cls => [...TALENTS[cls], COMMON];
+export const talent = (m, k) => tiers(m.cls).flat().find(t => t[0] === k);
+// Para, z której trzeba jeszcze wybrać, albo undefined. Pary odblokowują kolejne stopnie.
+export const choice = m => tiers(m.cls).find((t, i) => rank(m) > i && !t.some(([k]) => m.tal.includes(k)));
+export const waiting = S => S.men.find(choice);
+export function learn(m, k) { if (!choice(m)?.some(t => t[0] === k)) return false; m.tal.push(k); return true; }
+export const scarText = s => s.k === 'zaw' ? SCARS.zaw.info + FOES[s.foe].name : SCARS[s.k].info;
+export function wound(m, fell) {
+  if (m.scars.length >= MAXSCARS) return null;
+  const no = k => !m.scars.some(s => s.k === k); let s;
+  if (fell === 'ogien' && no('ogn')) s = { k: 'ogn' }; else if (FOES[fell] && no('zaw') && Math.random() < 0.5) s = { k: 'zaw', foe: fell }; else s = { k: pick(['kul', 'rec', 'nie'].filter(no)) };
+  m.scars.push(s); return s;
+}
+// Zapis v1 nie miał talentów: przodownik dostawał stały, a polegli byli samymi imionami.
+export function migrate(S) {
+  const old = { str: 'czu', zwi: 'uni', mys: 'dal', san: 'lec' };
+  for (const m of S.men) { m.tal = rank(m) >= 2 ? [old[m.cls]] : []; m.scars = []; }
+  for (const u of S.b?.units ?? []) if (u.me) { u.tal = u.rank >= 2 ? [old[u.kind]] : []; u.scars = []; }
+  S.dead = S.dead.map(n => ({ n })); return S;
 }
 export function newGame(lvl = 1) {
   const S = { lvl, night: 0, money: LEVELS[lvl].money, kl: 0, trop: 0, vil: VILLAGES.map(() => 0), sig: [], men: [], dead: [], up: {}, pts: 0, next: 1, b: null, job: null, rep: null, over: '' };
@@ -36,7 +57,7 @@ export function dawn(S) {
 }
 export const ready = S => S.trop >= TROP;
 export const final = S => ({ v: -1, kind: 'mat', foes: horde(S, 'mat') });
-export function start(S, job) { S.job = job; S.b = newBattle(job.kind, squad(S).map(m => ({ ...m, rank: rank(m) })), job.foes, { aim: LEVELS[S.lvl].aim, up: S.up }); S.sent = S.b.units.filter(u => u.me).map(u => u.man); }
+export function start(S, job) { S.job = job; S.b = newBattle(job.kind, squad(S).map(m => ({ ...m, tal: [...m.tal], scars: m.scars.map(s => ({ ...s })), rank: rank(m) })), job.foes, { aim: LEVELS[S.lvl].aim, up: S.up }); S.sent = S.b.units.filter(u => u.me).map(u => u.man); }
 const ring = (S, i, msg) => { if (S.vil[i] >= CIRCLES) return; S.vil[i]++; msg.push(S.vil[i] >= CIRCLES ? `${VILLAGES[i][0]}: wieś pusta` : `${VILLAGES[i][0]}: przybył krąg`); };
 // Zamyka noc: rozlicza bitwę (albo jej brak) i zaniedbane sygnały. Raport trafia do S.rep.
 export function settle(S) {
@@ -47,7 +68,7 @@ export function settle(S) {
       const m = S.men.find(m => m.id === u.man), was = rank(m); let t = 'cało';
       m.xp += u.kills + (won ? 1 : 0); m.k += u.kills;
       // Powalony ma szansę tylko wtedy, gdy koledzy utrzymali pole.
-      if (u.dead) { if (won && Math.random() < (medic ? 0.7 : 0.45)) { m.rest = 4; t = 'ciężko ranny'; } else { S.men = S.men.filter(q => q !== m); S.dead.push(m.n); t = B.end === 'away' ? 'został w polu' : 'poległ'; } }
+      if (u.dead) { if (won && Math.random() < (medic ? 0.7 : 0.45)) { m.rest = 4; const s = wound(m, u.fell); t = 'ciężko ranny' + (s ? `, blizna: ${SCARS[s.k].name}` : ''); } else { S.men = S.men.filter(q => q !== m); S.dead.push({ n: m.n, cls: m.cls, r: rank(m), k: m.k, night: S.night, v: J.v, by: B.end === 'away' ? '' : u.fell ?? '' }); t = B.end === 'away' ? 'został w polu' : 'poległ'; } }
       else if (u.hp < u.max) { m.rest = Math.ceil((u.max - u.hp) / u.max * 3); t = `rany, przerwa: ${m.rest}`; }
       men.push({ n: m.n, cls: m.cls, t, k: u.kills, up: t !== 'poległ' && t !== 'został w polu' && rank(m) > was, bad: u.dead });
     }

@@ -9,7 +9,7 @@ const { W, H, TILE, KINDS } = D;
 let bad = 0, n = 0;
 function test(name, fn) { seed = 1; n++; try { fn(); console.log('ok   ' + name); } catch (e) { bad++; console.log(`BŁĄD ${name}\n     ${e.stack.split('\n').slice(0, 10).join('\n     ')}`); } }
 const finite = (o, path = 'S') => { for (const [k, v] of Object.entries(o)) if (typeof v === 'number') assert(Number.isFinite(v), `${path}.${k} = ${v}`); else if (v && typeof v === 'object') finite(v, `${path}.${k}`); };
-const men = ['str', 'zwi', 'mys', 'san'].map((cls, i) => ({ id: i, n: 'x' + i, cls, rank: 0 }));
+const men = ['str', 'zwi', 'mys', 'san'].map((cls, i) => ({ id: i, n: 'x' + i, cls, rank: 0, tal: [], scars: [] }));
 // Puste pole z podanymi przeszkodami i jednostkami.
 function arena(list = ['cho']) { const B = p.newBattle('krag', men, list); B.t.fill('.'); B.units.forEach((u, i) => { u.x = u.me ? i : 9; u.y = u.me ? 19 : i - 4; }); return B; }
 const put = (B, x, y, c) => { B.t[p.ix(x, y)] = c; };
@@ -23,6 +23,9 @@ function battle(B, cap = 80) {
   }
   return B;
 }
+
+// Atrapa canvasa: wykrywa NaN i undefined.
+const fake = () => new Proxy({ measureText: t => ({ width: String(t).length * 7 }) }, { get: (o, k) => k in o ? o[k] : (...a) => { if (a.some(v => v === undefined || (typeof v === 'number' && !Number.isFinite(v)))) throw Error(`${String(k)}(${a})`); }, set: (o, k, v) => { assert(v !== undefined && !/NaN|undefined/.test(v), `${String(k)} = ${v}`); o[k] = v; return true; } });
 
 test('teren: każde wolne pole jest dostępne, ludzie i siewnik też', () => {
   for (let i = 0; i < 400; i++) {
@@ -65,13 +68,39 @@ test('bierność przegrywa: sama gmina i sam oddział', () => {
   for (let i = 0; i < 40; i++) { const S = g.newGame(i % 3); let k = 0; while (!S.over && k++ < 40) g.settle(S); assert.equal(S.over, 'lost'); assert.equal(S.pts, 0); }
   let won = 0; for (let i = 0; i < 60; i++) { const S = g.newGame(1); g.start(S, S.sig[0]); const B = S.b; for (let j = 0; j < 60 && !B.end; j++) { p.endTurn(B); drain(B); } assert(B.end, 'bierna bitwa trwa bez końca'); won += B.end === 'won'; } assert.equal(won, 0);
 });
+test('talenty: para na stopień, bez powtórek, każdy zmienia liczby albo zasady', () => {
+  const S = g.newGame(1), m = S.men[0]; assert(!g.choice(m)); assert(!g.learn(m, 'zam')); m.xp = 9; assert.equal(g.waiting(S), m);
+  assert(!g.learn(m, 'twa'), 'pary po kolei'); assert(g.learn(m, 'zam')); assert(!g.learn(m, 'ste')); assert(g.learn(m, 'prz')); assert(g.learn(m, 'twa')); assert(!g.choice(m));
+  const all = Object.values(D.TALENTS).flat(2).concat(D.COMMON).map(t => t[0]); assert.equal(new Set(all).size, all.length);
+  const st = (cls, ...tal) => p.stats({ cls, rank: 3, tal, scars: [] }), b = st('san'); assert.equal(st('san', 'twa').max, b.max + 3); assert.equal(st('san', 'gra').gren, 2); assert.equal(st('san', 'tor').med, 5); assert.equal(st('san', 'rek').aim, b.aim + 10); assert.equal(st('mys', 'dal').sight, 10);
+  const B = arena(), [str, zwi, mys, san] = p.mine(B), f = p.foes(B)[0], is = (u, k, get) => { u.tal = []; const a = get(); u.tal = [k]; const c = get(); u.tal = []; return c - a; }; f.on = true; f.x = 5; f.y = 5; str.x = zwi.x = mys.x = 5; str.y = 9;
+  put(B, 5, 6, 'b'); assert.equal(is(str, 'prz', () => p.chance(B, str, f)), 18); put(B, 5, 6, '.'); assert.equal(is(str, 'ste', () => p.aimBonus(str, '')), 8); zwi.y = 7; assert.equal(is(zwi, 'uni', () => p.chance(B, f, zwi)), -10); assert.equal(is(zwi, 'doj', () => p.extra(zwi, f)), 2);
+  assert.equal(is(mys, 'sla', () => p.crit(B, mys, f)), 30); f.on = false; assert.equal(is(mys, 'zas', () => p.extra(mys, f)), 2); mys.acts = 1; assert.equal(is(mys, 'spo', () => p.aimBonus(mys, '')), 15);
+  put(B, 5, 7, 'w'); zwi.y = 7; f.y = 4; f.on = true; assert(p.sees(B, f, zwi)); zwi.tal = ['lek']; assert(!p.sees(B, f, zwi));
+  str.x = 0; str.y = san.y = 19; san.x = 1; str.hp = 1; str.acts = 0; san.tal = ['ada', 'lec']; san.med = 3; assert(p.heal(B, san)); assert.deepEqual([str.hp, str.acts, san.acts], [6, 1, 1]);
+});
+test('za ciosem oddaje akcję raz na turę', () => {
+  let hits = 0; for (let i = 0; i < 60; i++) { const B = arena(['cho', 'cho', 'cho']), z = p.mine(B)[1], [a, b, c] = p.foes(B); z.tal = ['cio']; z.x = 5; z.y = 10; for (const [f, x] of [[a, 4], [b, 6]]) { f.on = true; f.hp = 1; f.x = x; f.y = 9; } c.on = true; c.hp = 99; c.y = 0;
+    p.shoot(B, z, a); drain(B); if (!a.dead) continue; assert.equal(z.acts, 1); p.shoot(B, z, b); drain(B); if (b.dead) { hits++; assert.equal(z.acts, 0); } } assert(hits > 5);
+});
+test('blizny: najwyżej dwie, różne, zależne od przyczyny, a polegli trafiają na tablicę', () => {
+  for (let i = 0; i < 200; i++) { const m = { cls: 'str', xp: 0, tal: [], scars: [] }; assert.equal(g.wound(m, i % 2 ? 'ogien' : 'kos').k === 'ogn', i % 2 === 1); assert(g.wound(m, 'kos')); assert.equal(g.wound(m, 'kos'), null); assert.notEqual(m.scars[0].k, m.scars[1].k); for (const s of m.scars) assert(!/undefined/.test(g.scarText(s))); }
+  const B = arena(), u = p.mine(B)[0], f = p.foes(B)[0]; f.on = true; f.x = 5; f.y = 5; u.x = 5; u.y = 9; const a = p.chance(B, u, f); u.scars = [{ k: 'zaw', foe: 'cho' }]; assert.equal(p.chance(B, u, f), a + 12); u.scars = [{ k: 'ogn' }]; assert.equal(p.chance(B, u, f), a); B.fire[p.ix(4, 9)] = 2; assert.equal(p.chance(B, u, f), a - 15);
+  u.hp = 1; p.mine(B)[1].x = 9; B.fire[p.ix(5, 9)] = 2; foesAway(B); p.endTurn(B); drain(B); assert(u.dead); assert.equal(u.fell, 'ogien');
+  function foesAway(B) { p.foes(B)[0].x = 0; p.foes(B)[0].y = 0; for (let x = 0; x < W; x++) put(B, x, 2, 'm'); }
+  const S = g.newGame(1); g.start(S, S.sig[0]); S.b.end = 'lost'; for (const q of p.mine(S.b)) { q.dead = true; q.fell = 'cho'; } g.settle(S); assert.equal(S.dead.length, 4); assert.equal(S.dead[0].by, 'cho');
+});
+test('stary zapis v1 przechodzi migrację, także w środku bitwy', () => {
+  const S = g.newGame(1); S.men[0].xp = 6; g.start(S, S.sig[0]); for (const m of S.men) { delete m.tal; delete m.scars; } for (const u of S.b.units) { delete u.tal; delete u.scars; } S.dead = ['Edek'];
+  const d = def.migrate(JSON.parse(JSON.stringify(S)), 1), api = { options: { lvl: 1 }, beep() {}, buzz() {}, score() {}, over() {}, save() {}, load: () => d }, game = def.create(api); game.reset(); assert(game.resume());
+  assert.deepEqual(d.men[0].tal, ['czu']); assert.deepEqual(d.b.units.find(u => u.man === d.men[0].id).tal, ['czu']); assert.equal(d.dead[0].n, 'Edek'); battle(d.b); g.settle(d); finite(d); game.peek().go('pamiec'); game.draw(fake(), 320);
+});
 test('kampania: raport, odwrót, werbunek i warsztat pilnują zasad', () => {
   const S = g.newGame(1); g.start(S, S.sig[0]); g.retreat(S); const m = S.men.length; g.settle(S); assert.equal(S.men.length, m); assert.equal(S.rep.won, false);
   S.money = 0; assert(!g.hire(S, 'str')); assert(!g.buy(S, 'kam')); S.money = 999; S.kl = 9; assert(g.buy(S, 'kam')); assert(!g.buy(S, 'kam')); while (g.hire(S, 'san')); assert.equal(S.men.length, D.ROSTER); assert(g.squad(S).length <= D.SQUAD);
 });
 
 /* ---------- całe partie przez prawdziwe sterowanie ---------- */
-const fake = () => new Proxy({ measureText: t => ({ width: String(t).length * 7 }) }, { get: (o, k) => k in o ? o[k] : (...a) => { if (a.some(v => v === undefined || (typeof v === 'number' && !Number.isFinite(v)))) throw Error(`${String(k)}(${a})`); }, set: (o, k, v) => { assert(v !== undefined && !/NaN|undefined/.test(v), `${String(k)} = ${v}`); o[k] = v; return true; } });
 function session(lvl, how) {
   let over = 0, score = 0, save = null, res; const cx = fake(), game = def.create({ options: { lvl }, beep() {}, buzz() {}, score: v => { score = v; }, over: w => { over++; res = !!w; }, save: v => { save = JSON.stringify(v); }, load: () => JSON.parse(save) });
   const inp = { x: 0, y: 0, up: false, down: false, left: false, right: false, action: false, b: false, c: false, point: null }, tick = () => game.update(0.05, inp);
@@ -90,7 +119,7 @@ function session(lvl, how) {
       const q = { ...B, q: [] }; let to = null; if (u.acts) { const old = structuredClone(u); p.think(q, u); const o = q.q.find(o => o.k === 'go'); if (o) to = p.ix(...o.path.at(-1)); Object.assign(u, old); }
       if (to !== null && A.reach.get(to)?.c) { const x = u.x, y = u.y, a = u.acts; field(to); assert.equal(A.dest, to, 'pierwsze dotknięcie ma tylko pokazać drogę'); assert.deepEqual([u.x, u.y, u.acts], [x, y, a]); field(to); continue; }
       if (hit('czuwaj')) continue; hit('tura'); hit('tura');
-    } else if (A.scr === 'baza') { if (S.sig.length && g.squad(S).length) { fights++; hit(g.ready(S) ? 'mat' : 's0'); assert.equal(A.scr, 'odprawa'); hit('start'); assert.equal(A.scr, 'bitwa'); } else { hit('czekaj'); hit('czekaj'); } } else if (A.scr === 'raport') hit('dalej'); else tick();
+    } else if (A.scr === 'baza') { if (S.sig.length && g.squad(S).length) { fights++; hit(g.ready(S) ? 'mat' : 's0'); assert.equal(A.scr, 'odprawa'); hit('start'); assert.equal(A.scr, 'bitwa'); } else { hit('czekaj'); hit('czekaj'); } } else if (A.scr === 'raport') hit('dalej'); else if (A.scr === 'awans') { game.draw(cx, 320); const l = game.buttons(), m = S.men.find(m => m.id === A.who), n = m.tal.length; assert.equal(l.length, 3); hit(l[steps % 2].k); assert.equal(m.tal.length, n + 1); A.who = m.id; A.go('osoba'); game.draw(cx, 320); A.go('pamiec'); game.draw(cx, 320); A.go('ludzie'); game.draw(cx, 320); A.go('baza'); } else tick();
   }
   assert.equal(over, 1, `partia bez końca: ${A.scr}, noc ${A.S.night}`); game.draw(cx, 320); assert(Number.isFinite(score)); return { res, fights, score };
 }

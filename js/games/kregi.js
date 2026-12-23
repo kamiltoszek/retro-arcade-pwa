@@ -11,7 +11,7 @@ const DEEP = H * T - (BOT - TOP), clamp = (v, a, b) => Math.max(a, Math.min(b, v
 export default {
   id: 'kregi', title: 'KRĘGI', tagline: 'taktyka: ochotnicy kontra obcy',
   help: 'broń wsi turami: osłony, zasadzki w zbożu, ogień. dotknij pola raz, by sprawdzić, drugi raz, by iść',
-  touch: 'aim', action: 'wybierz', more: ['dalej', 'wróć'], saves: 1,
+  touch: 'aim', action: 'wybierz', more: ['dalej', 'wróć'], saves: 2, migrate: d => g.migrate(d),
   options: [{ key: 'lvl', label: 'Poziom', def: 1, values: [[0, 'łatwo'], [1, 'normalnie'], [2, 'trudno']] }],
   bestKey: o => 'p' + o.lvl,
   icon: ['....####....', '..##....##..', '.#...##...#.', '.#.##..##.#.', '#..#....#..#', '#.#..##..#.#', '#.#..##..#.#', '#..#....#..#', '.#.##..##.#.', '.#...##...#.', '..##....##..', '....####....'],
@@ -28,7 +28,7 @@ export default {
   create(api) {
     let wasA, wasB, wasC, point, from, down, drag, held;
     const A = {
-      api, S: null, scr: 'baza', focus: '', t: 0, note: '', sure: null, job: null,
+      api, S: null, scr: 'baza', focus: '', t: 0, note: '', sure: null, job: null, who: 0, from: 'baza',
       cam: DEEP, goal: null, fx: null, fxT: 0, floats: [], sel: 0, mode: '', how: '', tgt: 0, cur: { x: 4, y: 18 }, dest: null, reach: new Map(), vis: new Set(), seen: new Set(), say: '', stick: false, stale: true,
       go(scr) { A.scr = scr; A.sure = null; A.note = ''; A.focus = scr === 'bitwa' ? '' : { odprawa: 'start', raport: 'dalej' }[scr] ?? SCREENS[scr].btns(A).find(b => !b.off)?.k ?? ''; },
       save() { api.save(A.S); api.score(A.S.pts + (A.S.b?.pts ?? 0)); },
@@ -36,7 +36,9 @@ export default {
       dirty() { A.stale = true; A.dest = null; A.mode = ''; A.how = ''; A.sure = null; A.say = ''; A.focus = ''; },
       look(y) { A.goal = clamp(y * T + 16 - (BOT - TOP) / 2, 0, DEEP); },
       begin(job) { g.start(A.S, job); enter(); A.save(); api.beep(180, 420, 400, 'triangle'); },
-      next() { if (A.S.over) { A.done = true; api.score(A.S.pts); return api.over(A.S.over === 'won'); } A.go('baza'); },
+      next() { if (A.S.over) { A.done = true; api.score(A.S.pts); return api.over(A.S.over === 'won'); } A.from = 'baza'; A.promoted(); },
+      // Po raporcie pokazuje kolejne awanse, z karty wraca na kartę.
+      promoted() { const m = A.from === 'baza' && g.waiting(A.S); if (m) A.who = m.id; A.go(m ? 'awans' : A.from); },
       order(ok) { if (ok) { A.dirty(); api.buzz('tap'); } },
       pick(u) { A.dirty(); A.sel = u.id; A.cur = { x: u.x, y: u.y }; const y = u.y * T - A.cam; if (y < 40 || y > BOT - TOP - 72) A.look(u.y); },
       cycle(d) {
@@ -164,7 +166,7 @@ export default {
     return {
       reset() { begin(g.newGame(api.options.lvl)); },
       resume() {
-        const S = api.load(); if (!Array.isArray(S?.men) || !Array.isArray(S.vil) || !Array.isArray(S.sig) || !S.up || S.men.some(m => !CLS[m.cls]) || (S.b && (!Array.isArray(S.b.units) || S.b.t?.length !== W * H || !S.job))) return false;
+        const S = api.load(); if (!Array.isArray(S?.men) || !Array.isArray(S.vil) || !Array.isArray(S.sig) || !S.up || !Array.isArray(S.dead) || S.men.some(m => !CLS[m.cls] || !Array.isArray(m.tal) || !Array.isArray(m.scars)) || (S.b && (!Array.isArray(S.b.units) || S.b.t?.length !== W * H || !S.job))) return false;
         begin(S); api.score(S.pts + (S.b?.pts ?? 0)); return true;
       },
       update, draw, press, peek: () => A, buttons: list,

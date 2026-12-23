@@ -11,7 +11,7 @@ Zbiór małych gier retro w jednej kieszonkowej konsolce. Statyczne pliki, zero 
 - **Resoraki**: wyścig czterech zabawkowych aut na trzech torach. Dwa pierwsze miejsca dają awans, trzecie i czwarte zabiera szansę. A to gaz, lewo i prawo skręca, osobne przyciski włączają turbo i hamują.
 - **Kopanina**: mecz na orliku z bandami, bez autów. A strzela (dłużej to mocniej), drugi przycisk podaje, a po strzale można podkręcić piłkę. Remis rozstrzyga złoty gol.
 - **Rubież**: kosmiczny handlarz z kredytem na karku. Handluj, przyjmuj zlecenia, zbieraj załogę i broń się w walce z aktywną pauzą. Kolonie rosną od twoich dostaw, a zaniedbane podupadają. Cel: spłacić dług, zbudować ośrodki i pokonać Króla Wraków. Gra zapisuje się w każdym porcie, a zapis można skopiować na inne urządzenie. Plany: [roadmapa](docs/rubiez/roadmapa.md).
-- **Kręgi**: taktyka turowa. Obcy sieją się w zbożu, a gminy broni czworo ochotników. Kryj się za osłonami, zachodź z boku, czuwaj, urządzaj zasadzki w łanie i uważaj na ogień, bo idzie po polu. Co noc wybierasz, której wsi pomóc; polegli nie wracają. Cel: zebrać trop i zabić siewcę w mateczniku. Gra zapisuje się po każdym ruchu.
+- **Kręgi**: taktyka turowa. Obcy sieją się w zbożu, a gminy broni czworo ochotników. Kryj się za osłonami, zachodź z boku, czuwaj, urządzaj zasadzki w łanie i uważaj na ogień, bo idzie po polu. Co noc wybierasz, której wsi pomóc; polegli nie wracają. Z awansem wybierasz talent, a ciężka rana zostawia bliznę. Cel: zebrać trop i zabić siewcę w mateczniku. Gra zapisuje się po każdym ruchu.
 
 ## Uruchomienie
 

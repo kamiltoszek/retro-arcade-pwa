@@ -1,5 +1,5 @@
 // Ekrany Kręgów. Każdy to { btns(A), draw(A, cx) }; A trzyma stan S i to, co chwilowe (widok bitwy, wybór).
-import { W, H, CLS, RANKS, FOES, KINDS, TROP, CIRCLES, VILLAGES, UPS, HIRE, SQUAD, ROSTER, ROUNDS, LOST } from './dane.js';
+import { W, H, CLS, RANKS, FOES, KINDS, TROP, CIRCLES, VILLAGES, UPS, HIRE, SQUAD, ROSTER, ROUNDS, LOST, TALENTS, SCARS } from './dane.js';
 import * as p from './pole.js';
 import * as g from './gmina.js';
 import { C, rect, text, fit, wrap, pips } from '../rubiez/ui.js';
@@ -13,6 +13,8 @@ function head(A, cx, title) {
 }
 const threat = l => Math.min(6, Math.max(1, Math.round(l.reduce((a, k) => a + (FOES[k].cost || 6), 0) / 5)));
 
+const who = A => A.S.men.find(m => m.id === A.who);
+
 export const SCREENS = {
   baza: {
     btns(A) {
@@ -20,7 +22,7 @@ export const SCREENS = {
       return [
         ...S.sig.map((s, i) => ({ k: 's' + i, x: VILLAGES[s.v][1] - 46, y: VILLAGES[s.v][2] - 28, w: 92, h: 88, bare: true, fn: () => { A.job = s; A.go('odprawa'); } })),
         ...(g.ready(S) ? [{ k: 'mat', x: 8, y: 242, w: 304, h: 44, t: 'atak na matecznik', sub: 'ostatnia bitwa', hot: true, fn: () => { A.job = g.final(S); A.go('odprawa'); } }] : []),
-        { k: 'ludzie', x: 8, y: 292, w: 150, h: 48, t: 'ludzie', sub: `zdrowi: ${g.fit(S).length}/${S.men.length}`, fn: () => A.go('ludzie') },
+        { k: 'ludzie', x: 8, y: 292, w: 150, h: 48, t: 'ludzie', hot: !!g.waiting(S), sub: g.waiting(S) ? 'awans: wybierz talent' : `zdrowi: ${g.fit(S).length}/${S.men.length}`, fn: () => A.go('ludzie') },
         { k: 'warsztat', x: 162, y: 292, w: 150, h: 48, t: 'warsztat', sub: 'sprzęt za kłosy', fn: () => A.go('warsztat') },
         { k: 'czekaj', x: 8, y: 346, w: 304, h: 46, t: A.sure ? 'na pewno przeczekać?' : 'przeczekaj noc', sub: 'ranni odpoczną, ale przybędą kręgi', col: A.sure ? C.red : C.text, fn: () => { if (!A.sure) { A.sure = true; return; } g.settle(S); A.go('raport'); A.save(); } },
       ];
@@ -59,24 +61,67 @@ export const SCREENS = {
     btns(A) {
       const S = A.S;
       return [
-        ...S.men.map((m, i) => { const on = g.squad(S).includes(m); return { k: 'm' + m.id, x: 8, y: 40 + i * 38, w: 304, h: 35, on, bare: false, t: '', off: false, fn: () => { A.note = g.toggle(S, m) ? '' : m.rest ? 'jest ranny' : `jedzie najwyżej ${SQUAD}`; A.save(); } }; }),
-        ...(S.men.length < ROSTER ? [{ k: 'nabor', x: 164, y: 352, w: 148, h: 42, t: 'zwerbuj', sub: `${HIRE} zł`, off: S.money < HIRE, fn: () => A.go('nabor') }] : []), BACK(A)];
+        ...S.men.map((m, i) => { const on = g.squad(S).includes(m); return { k: 'm' + m.id, x: 8, y: 40 + i * 38, w: 242, h: 35, on, t: '', fn: () => { A.note = g.toggle(S, m) ? '' : m.rest ? 'jest ranny' : `jedzie najwyżej ${SQUAD}`; A.save(); } }; }),
+        ...S.men.map((m, i) => ({ k: 'o' + m.id, x: 253, y: 40 + i * 38, w: 59, h: 35, t: g.choice(m) ? 'awans' : 'karta', size: 10, hot: !!g.choice(m), fn: () => { A.who = m.id; A.go('osoba'); } })),
+        { k: 'pamiec', x: 110, y: 352, w: 86, h: 42, t: 'polegli', sub: `${S.dead.length}`, fn: () => A.go('pamiec') },
+        ...(S.men.length < ROSTER ? [{ k: 'nabor', x: 202, y: 352, w: 110, h: 42, t: 'zwerbuj', sub: `${HIRE} zł`, off: S.money < HIRE, fn: () => A.go('nabor') }] : []), BACK(A)];
     },
     draw(A, cx) { head(A, cx, 'ludzie'); if (A.note) fit(cx, A.note, 312, 346, 200, C.red, 9, 'right'); },
     over(A, cx) {
       const S = A.S;
       S.men.forEach((m, i) => {
         const y = 40 + i * 38, on = g.squad(S).includes(m), r = g.rank(m), next = RANKS[r + 1]; figure(cx, m.cls, 14, y + 5, 2, false, m.rest > 0);
-        text(cx, m.n, 48, y + 12, on ? C.gold : C.text, 11); fit(cx, `${CLS[m.cls].name}, ${RANKS[r][0]}`, 48, y + 25, 150, C.dim, 9);
-        text(cx, m.rest ? `ranny, noce: ${m.rest}` : on ? 'jedzie' : 'czeka', 304, y + 12, m.rest ? C.red : on ? C.gold : C.dim, 10, 'right'); fit(cx, r >= 2 ? CLS[m.cls].talent : next ? `dośw. ${m.xp}/${next[1]}` : '', 304, y + 25, 110, r >= 2 ? C.teal : C.dim, 9, 'right');
+        text(cx, m.n, 48, y + 12, on ? C.gold : C.text, 11); fit(cx, `${CLS[m.cls].name}, ${RANKS[r][0]}`, 48, y + 25, 134, C.dim, 9);
+        fit(cx, m.rest ? `ranny, noce: ${m.rest}` : on ? 'jedzie' : 'czeka', 244, y + 12, 100, m.rest ? C.red : on ? C.gold : C.dim, 10, 'right'); fit(cx, next ? `${m.xp}/${next[1]}` : '', 244, y + 25, 50, C.dim, 9, 'right');
       });
+    },
+  },
+
+  // Karta jednej osoby (A.who): liczby, talenty i blizny.
+  osoba: {
+    btns: A => [{ ...BACK(A), fn: () => A.go('ludzie') }, ...(who(A) && g.choice(who(A)) ? [{ k: 'wybor', x: 110, y: 352, w: 202, h: 42, t: 'wybierz talent', hot: true, fn: () => { A.from = 'osoba'; A.go('awans'); } }] : [])],
+    draw(A, cx) {
+      const m = who(A); head(A, cx, m?.n ?? ''); if (!m) return;
+      const r = g.rank(m), s = p.stats({ ...m, rank: r }, A.S.up), next = RANKS[r + 1]; rect(cx, 8, 42, 304, 66, C.panel); figure(cx, m.cls, 16, 54, 3, false, m.rest > 0);
+      fit(cx, `${CLS[m.cls].name}, ${RANKS[r][0]}`, 62, 53, 244, C.gold, 11); fit(cx, `zdrowie ${s.max} · celność ${s.aim} · ruch ${s.mob / 2}`, 62, 69, 244, C.text, 10);
+      fit(cx, `obrażenia ${s.dmg[0]}-${s.dmg[1]} · widzi na ${s.sight}`, 62, 83, 244, C.text, 10); fit(cx, `trafieni: ${m.k}${next ? ` · doświadczenie ${m.xp}/${next[1]}` : ''}`, 62, 97, 244, C.dim, 9);
+      text(cx, 'talenty', 10, 122, C.dim, 10);
+      g.tiers(m.cls).forEach((t, i) => { const own = t.find(([k]) => m.tal.includes(k)), y = 132 + i * 38; rect(cx, 8, y, 304, 35, C.panel); fit(cx, own ? own[1] : r > i ? 'do wyboru' : `od stopnia: ${RANKS[i + 1][0]}`, 16, y + 11, 288, own ? C.teal : r > i ? C.gold : C.dim, 11); fit(cx, own ? own[2] : t.map(q => q[1]).join(' albo '), 16, y + 25, 288, C.dim, 9); });
+      text(cx, 'blizny', 10, 260, C.dim, 10); if (!m.scars.length) text(cx, 'żadnych', 312, 260, C.dim, 10, 'right');
+      m.scars.forEach((s, i) => { const y = 270 + i * 38; rect(cx, 8, y, 304, 35, C.panel); text(cx, SCARS[s.k].name, 16, y + 11, SCARS[s.k].good ? C.teal : C.red, 11); fit(cx, g.scarText(s), 16, y + 25, 288, C.dim, 9); });
+    },
+  },
+
+  // Wybór talentu dla A.who. Można odłożyć: wybór czeka na karcie.
+  awans: {
+    btns(A) {
+      const m = who(A), c = m && g.choice(m);
+      return [...(c ?? []).map(([k, name, info], i) => ({ k, x: 8, y: 122 + i * 78, w: 304, h: 68, t: name, sub: info, left: true, size: 14, fn: () => { g.learn(m, k); A.api.beep(500, 1000, 160); A.api.buzz('level'); A.save(); A.promoted(); } })), { k: 'potem', x: 8, y: 352, w: 304, h: 42, t: 'później', fn: () => A.go(A.from) }];
+    },
+    draw(A, cx) {
+      const m = who(A); head(A, cx, 'awans'); if (!m) return;
+      rect(cx, 8, 42, 304, 48, C.panel); figure(cx, m.cls, 16, 46, 3); text(cx, m.n, 62, 58, C.gold, 13); fit(cx, `${CLS[m.cls].name}, ${RANKS[g.rank(m)][0]}`, 62, 76, 244, C.dim, 10);
+      text(cx, 'wybierz jeden talent, na stałe', 160, 107, C.text, 10, 'center');
+    },
+  },
+
+  pamiec: {
+    btns: A => [{ ...BACK(A), fn: () => A.go('ludzie') }],
+    draw(A, cx) {
+      const l = A.S.dead.slice(-9).reverse(); head(A, cx, 'polegli');
+      if (!l.length) text(cx, 'oby tak zostało', 160, 180, C.dim, 11, 'center');
+      l.forEach((d, i) => {
+        const y = 42 + i * 33; rect(cx, 8, y, 304, 30, C.panel); if (d.cls) figure(cx, d.cls, 14, y + 2, 2, false, true); text(cx, d.n, 48, y + 10, C.text, 11);
+        if (d.cls) { fit(cx, `${CLS[d.cls].name}, ${RANKS[d.r][0]}`, 304, y + 10, 170, C.dim, 9, 'right'); fit(cx, `noc ${d.night}, ${d.v < 0 ? 'matecznik' : VILLAGES[d.v][0]}: ${d.by === 'ogien' ? 'ogień' : FOES[d.by]?.name ?? 'został w polu'}`, 48, y + 22, 176, C.red, 9); text(cx, `trafieni: ${d.k}`, 304, y + 22, C.dim, 9, 'right'); }
+      });
+      if (A.S.dead.length > l.length) text(cx, `i jeszcze ${A.S.dead.length - l.length}`, 304, 373, C.dim, 10, 'right');
     },
   },
 
   nabor: {
     btns: A => [...Object.keys(CLS).map((k, i) => ({ k, x: 8, y: 44 + i * 74, w: 304, h: 68, t: '', fn: () => { if (g.hire(A.S, k)) { A.api.beep(500, 800, 90); A.api.buzz('place'); A.go('ludzie'); A.save(); } } })), { ...BACK(A), fn: () => A.go('ludzie') }],
     draw(A, cx) { head(A, cx, `zwerbuj: ${HIRE} zł`); },
-    over(A, cx) { Object.entries(CLS).forEach(([k, c], i) => { const y = 44 + i * 74; figure(cx, k, 18, y + 15, 3); text(cx, c.name, 66, y + 13, C.gold, 12); fit(cx, `${c.gun}, obrażenia ${c.dmg[0]}-${c.dmg[1]}, zdrowie ${c.hp}`, 66, y + 28, 238, C.text, 10); fit(cx, `umie: ${c.skill} (${c.sub})`, 66, y + 42, 238, C.dim, 10); fit(cx, `od przodownika: ${c.talent}`, 66, y + 56, 238, C.teal, 10); }); },
+    over(A, cx) { Object.entries(CLS).forEach(([k, c], i) => { const y = 44 + i * 74; figure(cx, k, 18, y + 15, 3); text(cx, c.name, 66, y + 13, C.gold, 12); fit(cx, `${c.gun}, obrażenia ${c.dmg[0]}-${c.dmg[1]}, zdrowie ${c.hp}`, 66, y + 28, 238, C.text, 10); fit(cx, `umie: ${c.skill} (${c.sub})`, 66, y + 42, 238, C.dim, 10); fit(cx, `talenty: ${TALENTS[k].map(t => t[0][1]).join(', ')}`, 66, y + 56, 238, C.teal, 10); }); },
   },
 
   warsztat: {
@@ -91,7 +136,7 @@ export const SCREENS = {
       const t = S.over === 'won' ? 'siewca nie żyje' : S.over ? 'gmina opuszczona' : !R.kind ? 'noc bez wyjazdu' : R.won ? 'udało się' : { late: 'siewnik zdążył zasiać', away: 'odwrót' }[R.end] ?? 'porażka';
       text(cx, t, 160, 56, R.won || S.over === 'won' ? C.teal : R.kind || S.over ? C.red : C.text, 16, 'center'); let y = 80;
       if (S.over) y = wrap(cx, S.over === 'won' ? 'kręgi zarastają. ludzie wracają do domów, a wy do zwykłych pożarów.' : `obcy przejęli ${LOST} wsie. nie ma już kogo bronić.`, 12, y, 296, C.text, 11) + 4;
-      for (const m of R.men) { rect(cx, 8, y, 304, 30, C.panel); figure(cx, m.cls, 14, y + 2, 2, false, m.bad); text(cx, m.n, 48, y + 10, C.text, 11); fit(cx, m.t, 48, y + 22, 180, m.bad ? C.red : C.dim, 9); text(cx, `trafieni: ${m.k}`, 304, y + 10, C.dim, 9, 'right'); if (m.up) text(cx, 'awans!', 304, y + 22, C.gold, 9, 'right'); y += 33; }
+      for (const m of R.men) { rect(cx, 8, y, 304, 30, C.panel); figure(cx, m.cls, 14, y + 2, 2, false, m.bad); text(cx, m.n, 48, y + 10, C.text, 11); fit(cx, m.t, 48, y + 22, m.up ? 200 : 250, m.bad ? C.red : C.dim, 9); text(cx, `trafieni: ${m.k}`, 304, y + 10, C.dim, 9, 'right'); if (m.up) text(cx, 'awans!', 304, y + 22, C.gold, 9, 'right'); y += 33; }
       y += 10; for (const m of R.msg) { text(cx, m, 12, y, /zniknął/.test(m) ? C.teal : C.red, 10); y += 15; }
       text(cx, `trop ${S.trop}/${TROP} · wynik ${S.pts}`, 160, 332, C.gold, 10, 'center');
     },
@@ -106,9 +151,9 @@ function battleButtons(A) {
   const u = A.me(), Y = 356, HH = 41, r = [], btn = (k, i, t, sub, fn, o = {}) => r.push({ k, x: 3 + i * 63, y: Y, w: 61, h: HH, t, sub, fn, size: 10, ...o });
   const quit = { k: 'odwrot', x: 250, y: 1, w: 69, h: 22, t: A.sure === 'odwrot' ? 'na pewno?' : 'odwrót', size: 9, col: A.sure === 'odwrot' ? C.red : C.dim, fn: () => { if (A.sure !== 'odwrot') { A.sure = 'odwrot'; A.say = 'wrócą tylko ludzie z trzech dolnych rzędów'; return; } g.retreat(A.S); A.dirty(); } };
   if (A.mode === 'cel') {
-    const e = p.get(B, A.tgt), pc = p.chance(B, u, e, p.aimBonus(u, A.how));
+    const e = p.get(B, A.tgt), pc = p.chance(B, u, e, p.aimBonus(u, A.how)), more = (A.how === 'mierz' ? 2 : 0) + p.extra(u, e);
     btn('nie', 0, 'wróć', '', A.cancel, { w: 72 }); btn('inny', 0, 'inny cel', `${p.targets(B, u).length}`, () => A.cycle(1), { x: 78, w: 80 });
-    r.push({ k: 'ogien', x: 161, y: Y, w: 156, h: HH, t: `ogień ${pc}%`, sub: `obrażenia ${u.dmg[0] + (A.how === 'mierz' ? 2 : 0)}-${u.dmg[1] + (A.how === 'mierz' ? 2 : 0)}${A.how === 'seria' ? ' x2' : ''}`, hot: true, size: 13, fn: A.fireAt });
+    r.push({ k: 'ogien', x: 161, y: Y, w: 156, h: HH, t: `ogień ${pc}%`, sub: `obrażenia ${u.dmg[0] + more}-${u.dmg[1] + more}${A.how === 'seria' ? ' x2' : ''}`, hot: true, size: 13, fn: A.fireAt });
     return r;
   }
   if (A.mode === 'granat' || A.mode === 'sus') {
