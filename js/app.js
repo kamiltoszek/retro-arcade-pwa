@@ -10,10 +10,10 @@ const store = {
 const buzz = p => { try { navigator.vibrate?.(p); } catch { /* brak wibracji */ } };
 
 let def = null, game = null, opts = {}, state = 'list', score = 0, last = 0, overAt = 0, sel = 0, drag = 0;
-const held = { up: false, down: false, left: false, right: false, action: false, takeDrag() { const d = drag; drag = 0; return d; } };
+const held = { up: false, down: false, left: false, right: false, action: false, point: null, takeDrag() { const d = drag; drag = 0; return d; } };
 const best = d => store.get(d.id + '.best', {});
 const loadOpts = d => Object.fromEntries(d.options.map(o => [o.key, store.get(d.id + '.' + o.key, o.def)]));
-const release = () => { for (const k of ['up', 'down', 'left', 'right', 'action']) held[k] = false; drag = 0; showPad(0, 0); };
+const release = () => { for (const k of ['up', 'down', 'left', 'right', 'action']) held[k] = false; held.point = null; drag = 0; showPad(0, 0); };
 
 /* ---------- menu ---------- */
 function renderList() {
@@ -137,13 +137,16 @@ let fired = false;                                   // click po przytrzymaniu s
 act.addEventListener('pointerdown', () => { fired = state === 'run' && !!def?.action; });
 act.addEventListener('click', () => { if (!fired) action(); fired = false; });
 
-// Palec na ekranie: gesty (swipe), ciągnięcie z automatycznym ogniem (drag) albo pływająca gałka (stick).
+// Palec na ekranie: gesty (swipe), ciągnięcie z automatycznym ogniem (drag),
+// pływająca gałka (stick) albo celowanie w miejsce pod palcem (aim).
 let tid = null, sx = 0, sy = 0;
+function aim(e) { const b = scr.getBoundingClientRect(); held.point = { x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height }; }
 document.addEventListener('pointerdown', e => {
   unlock();
   if (tid !== null || e.target.closest('button,.dp,.menu')) return;
   tid = e.pointerId; sx = e.clientX; sy = e.clientY;
   if (state === 'run' && def.touch === 'drag') held.action = true;
+  if (state === 'run' && def.touch === 'aim') aim(e);
 });
 document.addEventListener('pointermove', e => {
   if (e.pointerId !== tid || !def) return;
@@ -154,6 +157,7 @@ document.addEventListener('pointermove', e => {
     held.up = dy < -30; held.down = dy > 30;
     return;
   }
+  if (def.touch === 'aim') { if (state === 'run') aim(e); return; }
   if (def.touch === 'stick') {
     if (state !== 'run') return;
     const ax = Math.abs(dx), ay = Math.abs(dy), far = Math.max(ax, ay);
@@ -170,9 +174,21 @@ for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, e =
   if (e.pointerId !== tid) return;
   tid = null;
   if (def?.touch === 'drag') held.action = held.up = held.down = false;
+  held.point = null;
   if (def?.touch === 'stick') held.left = held.right = held.up = held.down = false;
 });
-document.addEventListener('touchmove', e => { if (!e.target.closest('.menu,.ov')) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', e => { if (e.cancelable && (e.touches.length > 1 || !e.target.closest('.menu,.ov'))) e.preventDefault(); }, { passive: false });
+// iOS potrafi zignorować user-scalable=no, więc blokujemy też szczypanie i podwójne tapnięcie.
+for (const n of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(n, e => e.preventDefault(), { passive: false });
+let tapEnd = 0, tapX = 0, tapY = 0;
+document.addEventListener('touchstart', e => { const t = e.changedTouches[0]; tapX = t.clientX; tapY = t.clientY; }, { passive: true });
+document.addEventListener('touchend', e => {
+  const t = e.changedTouches[0], quick = e.timeStamp - tapEnd < 400;
+  tapEnd = e.timeStamp;
+  if (!quick || !e.cancelable) return;
+  e.preventDefault();                                // wyłącza zoom, ale też click, więc wysyłamy go sami
+  if (Math.hypot(t.clientX - tapX, t.clientY - tapY) < 12) e.target.click();
+}, { passive: false });
 ov.addEventListener('click', e => { if (state === 'pause' && !e.target.closest('button')) start(); });
 $('go').onclick = start;
 $('pause').onclick = pause;
