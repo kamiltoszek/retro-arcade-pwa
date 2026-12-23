@@ -13,6 +13,16 @@ export default {
   options: [{ key: 'tempo', label: 'Nurt', def: 1, values: [[0, 'leniwy'], [1, 'żwawy'], [2, 'rwący']] }],
   bestKey: o => String(o.tempo),
   icon: ['##........##', '###...#...##', '##...###..##', '#....#.#..##', '#...##.##.##', '##..##.##..#', '##..#####..#', '###..###...#', '##.........#', '##...#.#..##', '#...#...#.##', '#.........##'],
+  // Instrukcja: [tło, prostokąty 'x y w h kolor' na polu 16×16, opis]. Kształty jak w draw().
+  legend: [
+    ['#17404f', '7 1 2 3 #fff1a8,6 3 4 4 #f4efe2,4 6 8 8 #f4efe2,6 7 4 4 #e8843c,4 14 2 2 #e8843c,10 14 2 2 #e8843c', 'twoja łódź. góra: szybciej, dół: wolniej'],
+    ['#17404f', '2 6 12 5 #3f9b6c,4 4 8 8 #3f9b6c,5 5 6 5 #ffd257,7 3 2 8 #fff1a8', 'lilia: dodaje energii'],
+    ['#17404f', '0 5 16 6 #8a5636,2 6 11 1 #b47b4d,13 6 2 4 #e0b080', 'kłoda: pływa w poprzek. strzelaj'],
+    ['#17404f', '3 7 10 2 #ff6f61,7 3 2 10 #ff6f61,5 5 6 6 #c23b45,7 7 2 2 #fff', 'mina: podpływa do ciebie. strzelaj'],
+    ['#17404f', '7 7 2 2 #071c26,9 6 2 2 #071c26,6 9 2 2 #071c26,5 5 2 2 #6fb3bf,8 3 2 2 #6fb3bf,12 5 2 2 #6fb3bf,12 9 2 2 #6fb3bf,9 12 2 2 #6fb3bf,4 12 2 2 #6fb3bf,2 8 2 2 #6fb3bf', 'wir: wciąga i niszczy. tylko omijaj'],
+    ['#17404f', '0 4 8 8 #bfeaf2,1 9 6 2 #7fb9cc,8 4 8 8 #bfeaf2,9 9 6 2 #7fb9cc', 'lód: dwa strzały w jeden blok'],
+    ['#0b0f1c', '1 6 14 5 #f4efe2,2 7 12 3 #0b0f1c,2 7 8 3 #ffd257', 'energia: ciągle spada. zero to utrata łodzi'],
+  ],
 
   create(api) {
     const o = api.options;

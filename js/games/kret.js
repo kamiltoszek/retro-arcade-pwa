@@ -1,7 +1,10 @@
-// KRET: kopiesz w głąb, a deszcz, podziemne jeziora i lawa spływają Twoimi tunelami.
+// KRET: kopiesz w głąb, goni Cię fala powodzi, a deszcz, jeziora i lawa spływają Twoimi tunelami.
 const W = 160, H = 200, S = 10, COLS = 16, VIEW = 19, HUD = 14, CHUNK = 12, FULL = 8;
 const OPEN = 0, DIRT = 1, ROCK = 2, GEM = 3, PROP = 4, BASALT = 5;
 const RAIN = [2, 6, 14], GROUND = 4, MAXP = 5;
+const HOLD = 2.5;                       // fala stoi tyle sekund po postawieniu podpory
+// Zależnie od deszczu: prędkość fali (wiersze/s), jej największy dystans za kretem, zapas powietrza (s).
+const SPEED = [0.45, 0.8, 1.25], LEAD = [15, 11, 8], AIR = [6.5, 5, 3.8];
 const SOIL = [['#a8683a', '#8f5530', '#3b2119'], ['#7f7a4a', '#69653c', '#29291d'], ['#4f7180', '#40606f', '#182831'], ['#7d5583', '#68456f', '#2a1a30']];
 const DIRS = [[0, -1, 'up'], [0, 1, 'down'], [-1, 0, 'left'], [1, 0, 'right']];
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -10,15 +13,25 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export default {
   id: 'kret', title: 'KRET', tagline: 'kop i nie utoń',
-  help: 'kop po kryształy. woda i lawa płyną twoim tunelem. A stawia za tobą podporę',
+  help: 'uciekaj w głąb przed falą i zbieraj kryształy. A stawia podporę: odcina tunel i na chwilę wstrzymuje falę',
   pixel: [W, H], touch: 'stick', action: 'podpora',
   options: [{ key: 'rain', label: 'Deszcz', def: 1, values: [[0, 'mżawka'], [1, 'deszcz'], [2, 'ulewa']] }],
-  bestKey: o => String(o.rain),
+  bestKey: o => 'fala' + o.rain,   // osobne rekordy: wersja bez fali była dużo łatwiejsza
   icon: ['............', '....####....', '...######...', '..##.##.##..', '..########..', '#.###..###.#', '##.######.##', '.#.######.#.', '...######...', '....#..#....', '.#........#.', '###..##..###'],
+  // Instrukcja: [tło, prostokąty 'x y w h kolor' na polu 16×16, opis]. Kształty jak w draw().
+  legend: [
+    ['#3b2119', '3 3 10 10 #4a3f55,4 2 8 12 #4a3f55,4 3 5 2 #6b5c79,12 7 3 2 #ff9fa6,10 5 1 1 #fff,10 12 3 2 #ffc2b0,4 12 3 2 #ffc2b0', 'ty. kop w dół, byle dalej od wody'],
+    ['#a8683a', '0 0 16 8 #2f6fc4,0 7 4 2 #d8efff,4 8 4 2 #d8efff,8 7 4 2 #d8efff,12 8 4 2 #d8efff', 'fala: goni cię z góry i przyspiesza'],
+    ['#a8683a', '6 3 5 9 #2fb5d6,4 6 9 3 #2fb5d6,7 5 3 4 #8df0ff', 'kryształ: punkty. co 5 dostajesz podporę'],
+    ['#3b2119', '1 1 14 3 #d9a55b,2 4 3 12 #b07a3a,11 4 3 12 #b07a3a,5 5 6 11 #8a5a2b', 'podpora (A): zatyka tunel, wstrzymuje falę'],
+    ['#a8683a', '2 2 12 12 #8b8a92,2 10 12 4 #5f5e69,4 4 4 2 #b9b8bf', 'głaz: nie przekopiesz, omiń'],
+    ['#3b2119', '0 5 16 11 #e5532d,0 5 16 1 #ffd257,3 9 4 1 #ffa53d,10 12 4 1 #ffa53d', 'lawa: zabija. woda zmienia ją w bazalt'],
+    ['#15100f', '1 6 14 5 #f4efe2,2 7 12 3 #15100f,2 7 8 3 #7fd0ff', 'powietrze: ucieka, gdy jesteś pod wodą'],
+  ],
 
   create(api) {
     const o = api.options;
-    let rows, first, path, cam, mole, tap, wasA, props, gems, air, lives, safe, score, deepest, rainAcc, tWater, tLava, sparks, time, dead;
+    let rows, first, path, cam, mole, tap, wasA, props, gems, air, lives, safe, score, deepest, rainAcc, tWater, tLava, sparks, time, dead, flood, hold;
 
     const at = r => rows[r - first];
     const solid = (c, r) => c < 0 || c >= COLS || !at(r) || at(r).t[c] !== OPEN;
@@ -57,7 +70,7 @@ export default {
       rows = Array.from({ length: GROUND }, () => blank(OPEN)); first = 0; path = 8; cam = 0;
       mole = { c: 8, r: GROUND - 1, pc: 8, pr: GROUND - 1, t: 1, d: 1, face: 1, back: null };
       tap = null; wasA = false; props = 3; gems = 0; air = 1; lives = 3; safe = 0; score = 0; deepest = GROUND - 1;
-      rainAcc = 0; tWater = 0; tLava = 0; sparks = []; time = 0; dead = false;
+      rainAcc = 0; tWater = 0; tLava = 0; sparks = []; time = 0; dead = false; flood = -5; hold = 0;
       while (rows.length < 40) addChunk();
     }
     function burst(c, r, col, n = 8) {
@@ -93,11 +106,22 @@ export default {
     }
     function rain(dt) {
       rainAcc += RAIN[o.rain] * (1 + deepest / 90) * dt;
-      const q = at(Math.max(first, Math.floor(cam)));
+      const q = at(Math.max(first, Math.floor(cam), Math.floor(flood) + 1));
+      if (!q) return;
       while (rainAcc >= 1) {
         rainAcc--;
         const free = q.t.map((t, c) => c).filter(c => q.t[c] === OPEN && !q.l[c] && q.w[c] < FULL);
         if (free.length) q.w[free[int(0, free.length - 1)]]++;
+      }
+    }
+
+    // Fala zalewa wszystko z góry. Przyspiesza z głębokością i nigdy nie zostaje daleko w tyle.
+    function chase(dt) {
+      hold = Math.max(0, hold - dt);
+      if (!hold) flood += SPEED[o.rain] * (1 + deepest / 220) * dt;
+      if (deepest >= GROUND + LEAD[o.rain]) flood = Math.max(flood, mole.r - LEAD[o.rain]);
+      for (let r = Math.max(first, 0); r <= flood && at(r); r++) for (let c = 0; c < COLS; c++) {
+        const q = at(r); if (q.t[c] === OPEN && !q.l[c]) q.w[c] = FULL;
       }
     }
 
@@ -107,7 +131,7 @@ export default {
       if (c < 0 || c >= COLS || r < Math.max(GROUND - 1, Math.ceil(cam))) return false;
       const q = at(r), t = q.t[c];
       if (t === ROCK) return false;
-      mole.d = t === BASALT ? 0.3 : t === OPEN ? (q.w[c] > 3 ? 0.19 : 0.11) : 0.17;
+      mole.d = t === BASALT ? 0.3 : t === OPEN ? (q.w[c] > 3 ? 0.19 : 0.11) : Math.min(0.27, 0.19 + r / 1500);
       if (t !== OPEN) {
         q.t[c] = OPEN;
         burst(c, r, t === GEM ? '#8df0ff' : SOIL[Math.floor(r / 25) % 4][0], t === GEM ? 10 : 4);
@@ -128,11 +152,13 @@ export default {
       if (!props || !mole.back) return;
       const [c, r] = mole.back, q = at(r);
       if (!q || r < GROUND || q.t[c] !== OPEN || (c === mole.c && r === mole.r)) return;
-      q.t[c] = PROP; q.w[c] = q.l[c] = 0; props--; api.buzz('place'); api.beep(240, 180, 90, 'square', 0.05);
+      q.t[c] = PROP; q.w[c] = q.l[c] = 0; props--; hold = HOLD; api.buzz('place'); api.beep(240, 180, 90, 'square', 0.05);
     }
     function crash() {
       burst(mole.c, mole.r, '#ffb0a8', 20); api.buzz('hurt'); api.beep(200, 45, 400, 'sawtooth');
       if (--lives <= 0) { dead = true; api.over(); return; }
+      flood = Math.min(flood, mole.r - LEAD[o.rain]); hold = 1;
+      for (let r = Math.max(first, Math.floor(flood) + 1); r <= mole.r; r++) at(r).w.fill(0);
       for (let r = mole.r - 3; r <= mole.r + 3; r++) for (let c = mole.c - 3; c <= mole.c + 3; c++) {
         const q = at(r); if (!q || c < 0 || c >= COLS) continue;
         q.w[c] = 0;
@@ -157,8 +183,8 @@ export default {
       const drop = Math.floor(cam) - 2 - first;
       if (drop > 0) { rows.splice(0, drop); first += drop; }
 
-      rain(dt);
-      const lo = first, hi = Math.min(first + rows.length - 2, Math.ceil(cam) + VIEW + 3);
+      chase(dt); rain(dt);
+      const lo = Math.max(first, Math.floor(flood) + 1), hi = Math.min(first + rows.length - 2, Math.ceil(cam) + VIEW + 3);
       for (tWater += dt; tWater > 0.06; tWater -= 0.06) flow('w', lo, hi);
       for (tLava += dt; tLava > 0.32; tLava -= 0.32) flow('l', lo, hi);
       for (const s of sparks) { s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 120 * dt; s.t -= dt; }
@@ -167,7 +193,7 @@ export default {
       const q = at(mole.r);
       if (q.l[mole.c] && safe <= 0) { crash(); return; }
       const under = q.w[mole.c] > 4, was = air;
-      air = clamp(air + (under ? -dt / 7 : dt / 1.5), 0, 1);
+      air = clamp(air + (under ? -dt / AIR[o.rain] : dt / 2.5), 0, 1);
       if (under && air < 0.4 && Math.floor(was * 12) !== Math.floor(air * 12)) { api.beep(520, 380, 70, 'triangle', 0.07); api.buzz('warn'); }
       if (air <= 0) crash();
     }
@@ -200,6 +226,11 @@ export default {
           if (w) { const h = Math.max(1, Math.round(w / FULL * S)), top = !(at(r - 1)?.w[c]); px(x, y + S - h, S, h, '#3f86d8'); if (top) px(x, y + S - h, S, 1, '#a9d6ff'); else if (n > 0.7) px(x + 3, y + (time * 8 + n * 10) % 9, 2, 1, '#6aa9ec'); }
           if (l) { const h = Math.max(1, Math.round(l / FULL * S)); px(x, y + S - h, S, h, '#e5532d'); px(x, y + S - h, S, 1, '#ffd257'); if (Math.sin(time * 3 + n * 30) > 0) px(x + (n * 7 | 0), y + S - Math.ceil(h / 2), 3, 1, '#ffa53d'); }
         }
+      }
+      const fy = Math.floor(flood + 1) * S - oy;
+      if (fy > 0) {
+        cx.globalAlpha = 0.45; px(0, 0, W, fy, '#2f6fc4'); cx.globalAlpha = 1;
+        for (let x = 0; x < W; x += 4) px(x, fy - 2 + Math.round(Math.sin(x * 0.12 + time * (hold ? 1 : 5)) * 1.5), 4, 2, hold ? '#d9a55b' : '#d8efff');
       }
       for (const s of sparks) px(s.x, s.y - oy, 2, 2, s.c);
       if (!dead && (safe <= 0 || time % 0.2 < 0.12)) {

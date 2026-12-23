@@ -19,6 +19,15 @@ export default {
   options: [{ key: 'pace', label: 'Inwazja', def: 1, values: [[0, 'zwiad'], [1, 'desant'], [2, 'szturm']] }],
   bestKey: o => String(o.pace),
   icon: ['.....##.....', '...######...', '..########..', '.##..##..##.', '.##..##..##.', '.##########.', '..########..', '...#.##.#...', '..#..##..#..', '............', '....####....', '....####....'],
+  // Instrukcja: [tło, prostokąty 'x y w h kolor' na polu 16×16, opis]. Kształty jak w draw().
+  legend: [
+    ['#1b1433', '0 9 16 4 #f4efe2,3 6 10 3 #f4efe2,7 1 2 5 #6fc3d8,0 5 2 5 #e8843c,14 5 2 5 #e8843c', 'twój łazik. A strzela'],
+    ['#1b1433', '2 2 12 12 #473056,4 4 8 8 #120b1c,5 4 6 8 #ffd257,7 5 2 6 #fff1a8', 'ogniwo bazy: bez ogniw koniec gry'],
+    ['#1b1433', '6 2 2 2 #7be0c3,8 2 2 2 #7be0c3,2 4 2 2 #7be0c3,4 4 2 2 #7be0c3,6 4 2 2 #7be0c3,8 4 2 2 #7be0c3,10 4 2 2 #7be0c3,12 4 2 2 #7be0c3,0 6 2 2 #7be0c3,2 6 2 2 #7be0c3,4 6 2 2 #1b1433,6 6 2 2 #7be0c3,8 6 2 2 #7be0c3,10 6 2 2 #1b1433,12 6 2 2 #7be0c3,14 6 2 2 #7be0c3,0 8 2 2 #7be0c3,2 8 2 2 #7be0c3,4 8 2 2 #7be0c3,6 8 2 2 #7be0c3,8 8 2 2 #7be0c3,10 8 2 2 #7be0c3,12 8 2 2 #7be0c3,14 8 2 2 #7be0c3,2 10 2 2 #2f8f86,6 10 2 2 #2f8f86,8 10 2 2 #2f8f86,12 10 2 2 #2f8f86,0 12 2 2 #2f8f86,6 12 2 2 #2f8f86,12 12 2 2 #2f8f86', 'obcy: nurkuje i kradnie ogniwa'],
+    ['#1b1433', '4 2 2 2 #ef7fb2,6 2 2 2 #ef7fb2,8 2 2 2 #ef7fb2,10 2 2 2 #ef7fb2,2 4 2 2 #ef7fb2,4 4 2 2 #ef7fb2,6 4 2 2 #1b1433,8 4 2 2 #1b1433,10 4 2 2 #ef7fb2,12 4 2 2 #ef7fb2,2 6 2 2 #ef7fb2,4 6 2 2 #ef7fb2,6 6 2 2 #1b1433,8 6 2 2 #1b1433,10 6 2 2 #ef7fb2,12 6 2 2 #ef7fb2,4 8 2 2 #ef7fb2,6 8 2 2 #ef7fb2,8 8 2 2 #ef7fb2,10 8 2 2 #ef7fb2,2 10 2 2 #8e3f7d,6 10 2 2 #8e3f7d,8 10 2 2 #8e3f7d,12 10 2 2 #8e3f7d,0 12 2 2 #8e3f7d,6 12 2 2 #8e3f7d,8 12 2 2 #8e3f7d,14 12 2 2 #8e3f7d', 'pancerny: wymaga dwóch trafień'],
+    ['#1b1433', '7 0 2 2 #7be0c3,7 3 2 2 #7be0c3,5 6 6 7 #ffd257,7 7 2 5 #fff1a8', 'spadające ogniwo: złap je łazikiem'],
+    ['#1b1433', '7 3 2 4 #5f9a35,6 7 4 4 #a6e05a', 'śluz: spowalnia i blokuje strzał'],
+  ],
 
   create(api) {
     const o = api.options;

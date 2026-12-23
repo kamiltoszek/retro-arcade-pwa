@@ -39,8 +39,8 @@ function renderList() {
 }
 function route() {
   const d = games.find(g => '#' + g.id === location.hash) ?? null;
-  release(); def = d; game = null;
-  menu.hidden = !!d; ov.hidden = !d;
+  def = d; game = null; syncControl();
+  menu.hidden = !!d; ov.hidden = !d; how.hidden = true;
   // Obudowa ma wyglądać tak samo w menu i w każdej grze: przyciski gasną, ale nie znikają.
   $('home').disabled = $('pause').disabled = !d;
   $('scores').style.visibility = d ? '' : 'hidden';
@@ -52,7 +52,23 @@ function route() {
   game = d.create({ options: opts, beep, buzz, over, score(n) { score = n; $('sc').textContent = n; } });
   game.reset(); score = 0; $('sc').textContent = 0; state = 'ready'; size();
   show(d.title, d.help);
+  if (!store.get(d.id + '.seen', false)) showHow();   // przy pierwszym wejściu instrukcja otwiera się sama
 }
+
+/* ---------- instrukcja ---------- */
+const how = $('how');
+function showHow() {
+  $('howL').replaceChildren(...def.legend.map(([bg, rects, text]) => {
+    const li = document.createElement('li'), c = document.createElement('canvas'), t = document.createElement('span');
+    c.width = c.height = 16; t.textContent = text;
+    const p = c.getContext('2d'); p.fillStyle = bg; p.fillRect(0, 0, 16, 16);
+    for (const r of rects.split(',')) { const [x, y, w, h, col] = r.split(' '); p.fillStyle = col; p.fillRect(+x, +y, +w, +h); }
+    li.append(c, t); return li;
+  }));
+  how.hidden = false; how.scrollTop = 0; store.set(def.id + '.seen', true);
+}
+$('howB').onclick = showHow;
+$('howOk').onclick = () => { how.hidden = true; };
 
 /* ---------- przebieg gry ---------- */
 function show(t, p) {
@@ -75,6 +91,7 @@ function show(t, p) {
 }
 const showBest = () => { $('hi').textContent = best(def)[def.bestKey(opts)] || 0; };
 function start() {
+  if (!how.hidden) { how.hidden = true; return; }
   if (state === 'over' && performance.now() - overAt < 500) return;   // ochrona przed przypadkowym restartem
   if (state !== 'pause') { game.reset(); score = 0; $('sc').textContent = 0; }
   drag = 0; state = 'run'; ov.hidden = true;
@@ -142,6 +159,7 @@ dp.addEventListener('lostpointercapture', () => { dpId = null; held.left = held.
 const joy = $('joy'), base = joy.firstElementChild, knob = base.firstElementChild, REACH = 40, DEAD = 0.2;
 let joyId = null, jx = 0, jy = 0, joyDir = '';
 const NAMES = { '0,-1': 'up', '0,1': 'down', '-1,0': 'left', '1,0': 'right' };
+const curve = v => { const a = Math.min(1, Math.max(0, (Math.abs(v) / REACH - DEAD) / (0.9 - DEAD))); return Math.sign(v) * a ** 1.4; };
 function stickReset() {
   stick.on = false; stick.x = stick.y = 0; joyDir = '';
   knob.style.transform = '';
@@ -151,7 +169,6 @@ function joyMove(e) {
   const d = Math.hypot(dx, dy);
   if (d > REACH) { const k = 1 - REACH / d; jx += dx * k; jy += dy * k; dx -= dx * k; dy -= dy * k; }
   knob.style.transform = `translate(${dx}px,${dy}px)`;
-  const curve = v => { const a = Math.min(1, Math.max(0, (Math.abs(v) / REACH - DEAD) / (0.9 - DEAD))); return Math.sign(v) * a ** 1.4; };
   stick.on = true; stick.x = curve(dx); stick.y = curve(dy);
   const ax = Math.abs(dx), ay = Math.abs(dy);
   let dir = '';
@@ -188,7 +205,7 @@ act.addEventListener('pointerdown', () => { fired = state === 'run' && !!def?.ac
 act.addEventListener('click', () => { if (!fired) action(); fired = false; });
 
 // Palec na ekranie: gesty (swipe), ciągnięcie z automatycznym ogniem (drag),
-// pływająca gałka (stick) albo celowanie w miejsce pod palcem (aim).
+// pływająca gałka (stick lub analog) albo celowanie w miejsce pod palcem (aim).
 let tid = null, sx = 0, sy = 0;
 function aim(e) { const b = scr.getBoundingClientRect(); held.point = { x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height }; }
 document.addEventListener('pointerdown', e => {
@@ -218,6 +235,13 @@ document.addEventListener('pointermove', e => {
     if (far > 40) { sx += dx * (1 - 40 / far); sy += dy * (1 - 40 / far); }   // środek gałki podąża za palcem
     return;
   }
+  if (def.touch === 'analog') {                      // cały ekran działa jak gałka, w każdym kierunku
+    if (state !== 'run') return;
+    const d = Math.hypot(dx, dy), k = d > REACH ? REACH / d : 1;
+    stick.on = true; stick.x = curve(dx * k); stick.y = curve(dy * k);
+    if (d > REACH) { sx += dx * (1 - k); sy += dy * (1 - k); }
+    return;
+  }
   if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return;
   if (state === 'run') buzz('turn');
   if (Math.abs(dx) > Math.abs(dy)) press(Math.sign(dx), 0); else press(0, Math.sign(dy));
@@ -228,6 +252,7 @@ for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, e =
   tid = null;
   if (def?.touch === 'drag') held.action = held.up = held.down = false;
   held.point = null;
+  if (def?.touch === 'analog' && joyId === null) stickReset();
   if (def?.touch === 'stick') held.left = held.right = held.up = held.down = false;
 });
 document.addEventListener('touchmove', e => { if (e.cancelable && (e.touches.length > 1 || !e.target.closest('.menu,.ov'))) e.preventDefault(); }, { passive: false });
@@ -263,7 +288,7 @@ document.addEventListener('keydown', e => {
     const was = state; action();
     if (was === 'run' && def.action) held.action = true;
   } else if (e.code === 'KeyP') pause();
-  else if (e.code === 'Escape' && def) { if (state === 'run') pause(); else location.hash = ''; }
+  else if (e.code === 'Escape' && def) { if (!how.hidden) how.hidden = true; else if (state === 'run') pause(); else location.hash = ''; }
   else if (e.code === 'KeyM') $('mute').click();
 });
 document.addEventListener('keyup', e => {
@@ -284,13 +309,15 @@ const syncVib = () => {
 for (const b of document.querySelectorAll('.vib')) b.onclick = () => { vib = !vib; store.set('arcade.haptics', vib); syncVib(); buzz('pick'); };
 syncVib();
 
-let useStick = store.get('arcade.stick', true);
+// Każda gra pamięta swoje sterowanie; wybór z menu obowiązuje tam, gdzie gra nie ma własnego.
+const stickKey = () => (def?.id ?? 'arcade') + '.stick';
+let useStick = true;
 const syncControl = () => {
+  useStick = store.get(stickKey(), store.get('arcade.stick', true));
   release(); joy.hidden = !useStick; dp.hidden = useStick;
   for (const b of document.querySelectorAll('.ctl')) { b.ariaPressed = useStick; b.textContent = 'joystick: ' + (useStick ? 'wł.' : 'wył.'); }
 };
-for (const b of document.querySelectorAll('.ctl')) b.onclick = () => { useStick = !useStick; store.set('arcade.stick', useStick); syncControl(); };
-syncControl();
+for (const b of document.querySelectorAll('.ctl')) b.onclick = () => { store.set(stickKey(), !useStick); syncControl(); };
 
 let sound = store.get('arcade.sound', true);
 const syncSound = () => { setSound(sound); $('mute').ariaPressed = sound; };

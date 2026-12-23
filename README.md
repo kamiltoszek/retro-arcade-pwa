@@ -5,8 +5,11 @@ Zbiór małych gier retro w jednej kieszonkowej konsolce. Statyczne pliki, zero 
 - **Snake**: klasyczny wąż, trzy prędkości, ze ścianami lub bez.
 - **Nurt**: nocny spływ ślizgaczem. Energia zasila reflektor, więc im jej mniej, tym mniej widać. Zbieraj lilie, strzelaj do kłód i min, omijaj wiry, przebijaj lodowe tamy.
 - **Alien Attack**: obcy krążą w formacjach i kradną ogniwa bazy. Zestrzel złodzieja i złap ogniwo, zanim spadnie. Koniec, gdy stracisz wszystkie pięć.
-- **Kret**: kop po kryształy, ale uważaj: deszcz, podziemne jeziora i lawa płyną wykopanymi tunelami. Podpora odcina wodę, a woda gasi lawę.
+- **Kret**: uciekaj w głąb przed falą powodzi i zbieraj kryształy. Deszcz, podziemne jeziora i lawa płyną wykopanymi tunelami. Podpora odcina tunel i na chwilę wstrzymuje falę, a woda gasi lawę.
 - **Latarnik**: snopem światła nadajesz statkom kurs, a one trzymają go także po zgaszeniu. Przeprowadź je między skałami, dalej same wpłyną do portu. Piratów kieruj na skały.
+- **Cegły**: odbijaj piłkę, rozbij mur i łap bonusy. Bomby wysadzają sąsiednie cegły.
+- **Resoraki**: wyścig czterech zabawkowych aut na trzech torach. Dwa pierwsze miejsca dają awans, trzecie i czwarte zabiera szansę.
+- **Kopanina**: mecz na orliku z bandami, bez autów. Krótkie A podaje, dłuższe strzela, a po strzale można podkręcić piłkę. Remis rozstrzyga złoty gol.
 
 ## Uruchomienie
 
@@ -16,7 +19,7 @@ i otwórz http://localhost:8000 (moduły JS nie działają z `file://`).
 
 ## Sterowanie
 
-Joystick (albo krzyżak, do wyboru w menu) i przycisk A, albo palec na ekranie. Klawiatura: strzałki/WASD, spacja (akcja), P (pauza), M (dźwięk), Esc (pauza, potem menu).
+Joystick (albo krzyżak, do wyboru osobno w każdej grze) i przycisk A, albo palec na ekranie. Każda gra ma krótką instrukcję z obrazkami (przycisk na ekranie startowym i w pauzie). Klawiatura: strzałki/WASD, spacja (akcja), P (pauza), M (dźwięk), Esc (pauza, potem menu).
 
 Wibracje włącza się i wyłącza w menu oraz na ekranie startu i pauzy. Działają na Androidzie. Safari na iPhonie nie udostępnia ich stronom, więc przełącznik jest tam ukryty.
 

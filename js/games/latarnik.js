@@ -18,6 +18,16 @@ export default {
   options: [{ key: 'sea', label: 'Morze', def: 1, values: [[0, 'spokój'], [1, 'fala'], [2, 'sztorm']] }],
   bestKey: o => String(o.sea),
   icon: ['#...........', '.##..##.....', '...#####....', '.##.####....', '#....##.....', '....####....', '....####....', '....#..#....', '...######...', '...#....#...', '..########..', '############'],
+  // Instrukcja: [tło, prostokąty 'x y w h kolor' na polu 16×16, opis]. Kształty jak w draw().
+  legend: [
+    ['#0d2430', '3 0 10 5 #6b6137,4 5 8 2 #d9743c,5 7 6 2 #ffe9a3,4 9 8 7 #f7ecd0,4 11 8 2 #d9743c', 'światło: statek w snopie płynie za nim'],
+    ['#0d2430', '3 10 10 2 #e8643c,4 12 8 2 #e8643c,8 3 1 7 #c8b393,9 4 4 4 #f7ecd0,4 6 4 4 #f7ecd0', 'kuter: 20 punktów w porcie'],
+    ['#0d2430', '2 9 12 2 #4aa3a0,3 11 10 2 #4aa3a0,4 6 3 3 #f7ecd0,8 7 5 2 #d9a441', 'barka: wolniejsza, 40 punktów'],
+    ['#0d2430', '3 10 10 2 #5b4a6b,4 12 8 2 #5b4a6b,8 3 1 7 #c8b393,9 4 4 4 #c9354a,4 6 4 4 #c9354a', 'pirat: rozbij go o skały, nie wpuść do portu'],
+    ['#0d2430', '5 3 6 2 #b9a48c,3 5 10 3 #b9a48c,2 8 12 4 #806c62,1 11 14 2 #d6ecec', 'skała: rozbija każdy statek'],
+    ['#0d2430', '2 4 2 2 #bfe3dc,7 4 2 2 #bfe3dc,12 4 2 2 #bfe3dc,2 10 2 2 #ff6f5a,7 10 2 2 #ff6f5a,12 10 2 2 #ff6f5a', 'kropki: kurs. czerwone: płynie na skałę'],
+    ['#0a1116', '1 6 14 5 #f7ecd0,2 7 12 3 #0a1116,2 7 12 3 #ffd257', 'syrena (A): zatrzymuje statki. pasek musi być pełny'],
+  ],
 
   create(api) {
     const o = api.options;

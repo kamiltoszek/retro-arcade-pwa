@@ -10,6 +10,13 @@ export default {
   ],
   bestKey: o => o.speed + '_' + o.walls,
   icon: ['............', '.########...', '.#......#...', '.#..........', '.########...', '........#...', '........#...', '.########...', '.#..........', '.#.......##.', '.#####...##.', '............'],
+  // Instrukcja: [tło, prostokąty 'x y w h kolor' na polu 16×16, opis]. Kształty jak w draw().
+  legend: [
+    ['#c4cf9a', '1 6 4 4 #33422a,6 6 4 4 #27331c,11 6 4 4 #1a2412,13 7 1 1 #c4cf9a,13 9 1 1 #c4cf9a', 'wąż: rośnie z każdym kęsem i przyspiesza'],
+    ['#c4cf9a', '6 5 4 6 #27331c,5 6 6 4 #27331c', 'jedzenie: 1 punkt'],
+    ['#c4cf9a', '0 0 16 2 #27331c,0 0 2 16 #27331c,6 8 4 4 #33422a', 'ściana i własny ogon: koniec gry'],
+    ['#c4cf9a', '1 7 6 2 #27331c,9 7 6 2 #27331c,3 5 2 6 #27331c,11 5 2 6 #27331c', 'bez ścian: wychodzisz z drugiej strony'],
+  ],
 
   create(api) {
     const o = api.options;

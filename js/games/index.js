@@ -4,4 +4,7 @@ import nurt from './nurt.js';
 import alien from './alien.js';
 import kret from './kret.js';
 import latarnik from './latarnik.js';
-export default [snake, nurt, alien, kret, latarnik];
+import cegly from './cegly.js';
+import resoraki from './resoraki.js';
+import kopanina from './kopanina.js';
+export default [snake, nurt, alien, kret, latarnik, cegly, resoraki, kopanina];
