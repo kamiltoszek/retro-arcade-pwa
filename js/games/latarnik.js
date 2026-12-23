@@ -1,6 +1,7 @@
-// LATARNIK: statki płyną za snopem światła. Bez światła znosi je prąd, prosto na skały.
+// LATARNIK: snop światła nadaje statkom kurs. Po zgaszeniu płyną nim dalej, a za skałami same wpływają do portu.
 const W = 160, H = 200, LX = 80, LY = 170, SHORE = 158, PORT = 26;   // PORT: połowa szerokości wejścia
 const SEA = [0.8, 1, 1.3], MAXA = 1.3, NARROW = 0.11, WIDE = 0.34, HORN = 11;
+const SAFE = 140, LANE = 147, TURN = 2.4, MAXH = 1.25;           // SAFE: linia za ostatnimi skałami, LANE: tor wzdłuż brzegu
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const toward = (v, t, d) => v + clamp(t - v, -d, d);
@@ -12,7 +13,7 @@ const KINDS = {
 
 export default {
   id: 'latarnik', title: 'LATARNIK', tagline: 'prowadź statki',
-  help: 'statki płyną za światłem. omijaj skały, a piratów nie wpuszczaj do portu',
+  help: 'oświetl statek i przesuń snop, by nadać kurs. utrzyma go sam. piratów kieruj na skały',
   pixel: [W, H], touch: 'aim', action: 'syrena',
   options: [{ key: 'sea', label: 'Morze', def: 1, values: [[0, 'spokój'], [1, 'fala'], [2, 'sztorm']] }],
   bestKey: o => String(o.sea),
@@ -41,7 +42,7 @@ export default {
       const k = Math.random(), kind = night > 1 && k < 0.2 ? 'pirat' : k < 0.45 ? 'barka' : 'kuter';
       let x = rnd(16, W - 16);
       for (let i = 0; i < 8 && ships.some(s => s.y < 25 && Math.abs(s.x - x) < 24); i++) x = rnd(16, W - 16);
-      ships.push({ kind, x, y: -6, vx: 0, vy: 10, lit: false }); left--;
+      ships.push({ kind, x, y: -6, h: clamp((LX - x) / 160, -0.4, 0.4), v: 10, lit: false, home: false }); left--;
     }
     function burst(x, y, c, n = 14) {
       for (let i = 0; i < n; i++) sparks.push({ x, y, vx: rnd(-35, 35), vy: rnd(-35, 35), t: rnd(0.3, 0.7), c });
@@ -81,21 +82,32 @@ export default {
       for (const s of ships) {
         const q = KINDS[s.kind], dx = LX - s.x, dy = LY - s.y, d = Math.hypot(dx, dy) || 1;
         const off = ang - Math.atan2(-dx, Math.max(dy, 1));
-        s.lit = Math.abs(off) < half + 0.02;
-        let vx = current, vy = s.y < 12 ? 10 : 5 * k;
-        if (s.lit) {
-          const side = clamp(off * d * 1.6, -22, 22);
-          vx = (dx / d * pull + dy / d * side) * q.v; vy = (dy / d * pull - dx / d * side) * q.v;
-        }
-        if (halt > 0) vx = vy = 0;
-        for (const p of ships) {                            // statki trzymają odstęp
+        if (!s.home && s.y > SAFE) { s.home = true; api.beep(660, 880, 90, 'triangle', 0.05); }
+        s.lit = !s.home && Math.abs(off) < half + 0.02;
+        // h: kurs, 0 to prosto w dół. Światło skręca statek za snopem, bez światła kurs się nie zmienia.
+        let want = s.h, v = 9 * k * q.v;
+        if (s.home) {
+          const inside = Math.abs(dx) < PORT - 9;
+          want = inside ? Math.atan2(clamp(dx, -6, 6), 14) : Math.atan2(Math.sign(dx) * 20, LANE - s.y);
+          v = 18;
+        } else if (s.lit) {
+          const side = clamp(off * d * 2.4, -42, 42);
+          want = Math.atan2(dx / d * pull + dy / d * side, dy / d * pull - dx / d * side);
+          v = pull * q.v;
+        } else if ((s.x < 9 && s.h < 0) || (s.x > W - 9 && s.h > 0)) want = s.x < W / 2 ? 0.25 : -0.25;   // od krawędzi mapy zawraca
+        if (!s.home) want = clamp(want, -MAXH, MAXH);
+        s.h = toward(s.h, want, (s.home ? 5 : TURN) * dt);
+        s.v = toward(s.v, halt > 0 ? 0 : v, 45 * dt);
+        let mx = Math.sin(s.h) * s.v, my = Math.cos(s.h) * s.v;
+        if (halt <= 0) for (const p of ships) {             // statki trzymają odstęp
           const ex = s.x - p.x, ey = s.y - p.y, e = Math.hypot(ex, ey);
-          if (p !== s && e < 11 && e > 0) { vx += ex / e * 10; vy += ey / e * 10; }
+          if (p !== s && e < 11 && e > 0) { mx += ex / e * 7; my += ey / e * 7; }
         }
-        s.vx = toward(s.vx, vx, 60 * dt); s.vy = toward(s.vy, vy, 60 * dt);
-        s.x = clamp(s.x + s.vx * dt, 5, W - 5); s.y = Math.max(-8, s.y + s.vy * dt);
-        if (rocks.some(r => Math.hypot(r.x - s.x, r.y - s.y) < r.r + q.r - 1)) wreck(s);
-        else if (s.y > SHORE - 4) { if (Math.abs(s.x - LX) < PORT) dock(s); else wreck(s); }
+        s.x = clamp(s.x + mx * dt, 5, W - 5); s.y = Math.max(-8, s.y + my * dt);
+        if (s.home) {
+          if (Math.abs(s.x - LX) > PORT - 8) s.y = Math.min(s.y, LANE + 2);
+          if (s.y > SHORE - 4) dock(s);
+        } else if (rocks.some(r => Math.hypot(r.x - s.x, r.y - s.y) < r.r + q.r - 1)) wreck(s);
         if (dead) return;
       }
       ships = ships.filter(s => !s.gone);
@@ -124,10 +136,17 @@ export default {
         px(r.x - f, r.y + q - 3, f * 2, 3, lit ? '#d6ecec' : '#3f6b78');
         for (let j = -q; j < q; j++) { const w = Math.round(Math.sqrt(q * q - j * j) * (0.75 + 0.25 * Math.sin(j * 2 + r.s * 9))); px(r.x - w, r.y + j, w * 2, 1, lit ? (j < -q / 3 ? '#b9a48c' : '#806c62') : (j < -q / 3 ? '#4b5661' : '#333d49')); }
       }
+      // Kropki pokazują kurs, czerwone ostrzegają przed skałą.
+      for (const s of ships) if (!s.home && s.y > 4) {
+        const q = KINDS[s.kind], sx = Math.sin(s.h), sy = Math.cos(s.h);
+        let hit = false;
+        for (let i = 9; i <= 45 && !hit; i += 3) hit = rocks.some(r => Math.hypot(r.x - s.x - sx * i, r.y - s.y - sy * i) < r.r + q.r - 1);
+        for (let i = 10; i <= 34; i += 6) px(s.x + sx * i, s.y + sy * i, i < 20 ? 2 : 1, i < 20 ? 2 : 1, hit ? '#ff6f5a' : '#bfe3dc');
+      }
       for (const s of ships) {
         const q = KINDS[s.kind], x = Math.round(s.x), y = Math.round(s.y), b = q.r + 2;
         const bob = Math.sin(time * 4 + s.x) > 0 ? 1 : 0;
-        cx.globalAlpha = s.lit ? 1 : 0.65;
+        cx.globalAlpha = s.lit || s.home ? 1 : 0.65;
         px(x - b, y + bob, b * 2, 2, q.hull); px(x - b + 1, y + 2 + bob, b * 2 - 2, 2, q.hull);
         if (s.kind === 'barka') { px(x - 4, y - 3 + bob, 3, 3, q.top); px(x, y - 2 + bob, 5, 2, '#d9a441'); }
         else { px(x, y - 6 + bob, 1, 6, '#c8b393'); px(x + 1, y - 5 + bob, 3, 3, q.top); px(x - 3, y - 3 + bob, 3, 3, q.top); }

@@ -6,7 +6,7 @@ Zbiór małych gier retro w jednej kieszonkowej konsolce. Statyczne pliki, zero 
 - **Nurt**: nocny spływ ślizgaczem. Energia zasila reflektor, więc im jej mniej, tym mniej widać. Zbieraj lilie, strzelaj do kłód i min, omijaj wiry, przebijaj lodowe tamy.
 - **Alien Attack**: obcy krążą w formacjach i kradną ogniwa bazy. Zestrzel złodzieja i złap ogniwo, zanim spadnie. Koniec, gdy stracisz wszystkie pięć.
 - **Kret**: kop po kryształy, ale uważaj: deszcz, podziemne jeziora i lawa płyną wykopanymi tunelami. Podpora odcina wodę, a woda gasi lawę.
-- **Latarnik**: statki płyną za snopem światła. Przeprowadź je między skałami do portu, a piratów rozbij, zanim tam dotrą.
+- **Latarnik**: snopem światła nadajesz statkom kurs, a one trzymają go także po zgaszeniu. Przeprowadź je między skałami, dalej same wpłyną do portu. Piratów kieruj na skały.
 
 ## Uruchomienie
 
