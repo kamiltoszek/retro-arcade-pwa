@@ -8,7 +8,7 @@ Zbiór małych gier retro w jednej kieszonkowej konsolce. Statyczne pliki, zero 
 - **Kret**: uciekaj w głąb przed falą powodzi i zbieraj kryształy. Deszcz, podziemne jeziora i lawa płyną wykopanymi tunelami. Podpora odcina tunel i na chwilę wstrzymuje falę, a woda gasi lawę.
 - **Latarnik**: snopem światła nadajesz statkom kurs, a one trzymają go także po zgaszeniu. Przeprowadź je między skałami, dalej same wpłyną do portu. Piratów kieruj na skały.
 - **Cegły**: odbijaj piłkę, rozbij mur i łap bonusy. Bomby wysadzają sąsiednie cegły.
-- **Resoraki**: wyścig czterech zabawkowych aut na trzech torach. Dwa pierwsze miejsca dają awans, trzecie i czwarte zabiera szansę.
+- **Resoraki**: wyścig czterech zabawkowych aut na trzech torach. Dwa pierwsze miejsca dają awans, trzecie i czwarte zabiera szansę. A to gaz, lewo i prawo skręca, góra włącza turbo, dół hamuje.
 - **Kopanina**: mecz na orliku z bandami, bez autów. Krótkie A podaje, dłuższe strzela, a po strzale można podkręcić piłkę. Remis rozstrzyga złoty gol.
 
 ## Uruchomienie

@@ -1,23 +1,27 @@
 // RESORAKI: wyścigi zabawkowych aut po podłodze, piasku i biurku. Dwa pierwsze miejsca dają awans.
 import { digits } from '../px.js';
-const W = 160, H = 200, HUD = 14, SIZE = 480, CELL = 2, GN = SIZE / CELL, HALF = 21, LAPS = 3, STEP = 6;
-const RIVALS = [0.76, 0.85, 0.93], VMAX = 108;
+const W = 160, H = 200, HUD = 14, SIZE = 480, CELL = 2, GN = SIZE / CELL, HALF = 24, LAPS = 3, STEP = 6;
+const STEER = 3.1, ASSIST = 1.8;                    // skręt gracza i prostowanie auta wzdłuż toru, w rad/s
+const RIVALS = [0.76, 0.85, 0.91], VMAX = 88;
 const PAINT = [['#e8463c', '#ffd2c8'], ['#3f86d8', '#cfe6ff'], ['#f0b83c', '#fff1c0'], ['#6fbf6a', '#dcf5d6']];
 const TRACKS = [
   { ground: ['#5b4a7a', '#534270'], road: ['#b9a7c9', '#af9cc0'], edge: '#f4efe2',      // dywan
-    pts: [[90, 100], [240, 62], [390, 100], [412, 215], [300, 245], [330, 345], [405, 410], [240, 430], [90, 400], [60, 250]] },
+    pts: [[80, 120], [150, 65], [330, 65], [410, 130], [400, 230], [335, 285], [330, 350], [265, 415], [140, 415], [70, 330]] },
   { ground: ['#d9b56a', '#cfaa5e'], road: ['#8a7a5c', '#827255'], edge: '#f7ecd0',      // piaskownica
-    pts: [[80, 80], [200, 70], [235, 175], [325, 180], [345, 70], [430, 115], [420, 280], [300, 300], [260, 410], [120, 420], [60, 330], [165, 270], [70, 190]] },
+    pts: [[65, 120], [130, 60], [195, 110], [210, 205], [270, 250], [330, 205], [340, 110], [395, 62], [430, 140], [420, 330], [350, 415], [150, 415], [70, 330]] },
   { ground: ['#8a5636', '#7f4e30'], road: ['#4a5266', '#454c60'], edge: '#e8d25a',      // biurko
-    pts: [[70, 80], [240, 62], [410, 80], [410, 160], [270, 160], [150, 175], [160, 250], [300, 250], [415, 270], [415, 400], [280, 420], [215, 345], [90, 350], [60, 220]] },
+    pts: [[75, 130], [150, 62], [340, 62], [420, 125], [380, 200], [275, 215], [235, 265], [285, 315], [385, 325], [420, 380], [350, 428], [140, 425], [65, 340]] },
 ];
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 // Punkty co STEP pikseli wzdłuż gładkiej, zamkniętej krzywej.
+// Zakręty są zaokrąglane, żeby dało się je przejechać kierownicą.
+const ROUND = 18;
 function smooth(pts) {
-  const n = pts.length, raw = [], line = [];
+  const n = pts.length, line = [];
+  let raw = [];
   for (let i = 0; i < n; i++) {
     const [a, b, c, d] = [-1, 0, 1, 2].map(k => pts[(i + k + n) % n]);
     for (let j = 0; j < 40; j++) {
@@ -25,6 +29,12 @@ function smooth(pts) {
       raw.push([f(0), f(1)]);
     }
   }
+  const all = raw.length;
+  for (let pass = 0; pass < 2; pass++) raw = raw.map((_, i) => {
+    let x = 0, y = 0;
+    for (let k = -ROUND; k <= ROUND; k++) { const p = raw[(i + k + all) % all]; x += p[0]; y += p[1]; }
+    return [x / (2 * ROUND + 1), y / (2 * ROUND + 1)];
+  });
   let left = 0;
   raw.forEach((p, i) => {
     const q = raw[(i + 1) % raw.length], d = Math.hypot(q[0] - p[0], q[1] - p[1]);
@@ -37,25 +47,25 @@ function smooth(pts) {
 
 export default {
   id: 'resoraki', title: 'RESORAKI', tagline: 'małe auta, duży wyścig',
-  help: 'wychyl gałkę tam, gdzie chcesz jechać. dwa pierwsze miejsca dają awans',
-  pixel: [W, H], touch: 'analog', action: 'turbo',
+  help: 'trzymaj A, żeby jechać, i skręcaj w lewo lub w prawo. dwa pierwsze miejsca dają awans',
+  pixel: [W, H], touch: 'analog', action: 'gaz',
   options: [{ key: 'foe', label: 'Rywale', def: 1, values: [[0, 'niedzielni'], [1, 'szybcy'], [2, 'ostrzy']] }],
   bestKey: o => String(o.foe),
   icon: ['............', '..########..', '.#........#.', '.#.######.#.', '.#.#....#.#.', '.#.#....#.#.', '.#.######.#.', '.#........#.', '.##########.', '.##########.', '..##....##..', '............'],
   // Instrukcja: [tło, prostokąty 'x y w h kolor' na polu 16×16, opis]. Kształty jak w draw().
   legend: [
-    ['#b9a7c9', '3 3 3 2 #1c1a22,10 3 3 2 #1c1a22,3 11 3 2 #1c1a22,10 11 3 2 #1c1a22,2 5 12 6 #e8463c,8 6 3 4 #ffd2c8', 'twoje auto: czerwone. jedzie za gałką'],
+    ['#b9a7c9', '3 3 3 2 #1c1a22,10 3 3 2 #1c1a22,3 11 3 2 #1c1a22,10 11 3 2 #1c1a22,2 5 12 6 #e8463c,8 6 3 4 #ffd2c8', 'twoje auto. trzymaj A: gaz, lewo i prawo: skręt'],
     ['#b9a7c9', '3 3 3 2 #1c1a22,10 3 3 2 #1c1a22,3 11 3 2 #1c1a22,10 11 3 2 #1c1a22,2 5 12 6 #3f86d8,8 6 3 4 #cfe6ff', 'rywale: możesz ich spychać z drogi'],
     ['#5b4a7a', '0 0 9 16 #b9a7c9,9 0 2 4 #f4efe2,9 8 2 4 #f4efe2', 'pobocze: mocno zwalnia'],
     ['#b9a7c9', '3 3 10 10 #d9743c,4 4 8 4 #f0a060', 'klocek: twarda przeszkoda'],
     ['#b9a7c9', '2 5 12 7 #3a3550,4 3 8 11 #3a3550,5 6 3 2 #6f6890', 'plama: auto traci przyczepność'],
-    ['#15121c', '1 6 14 5 #f4efe2,2 7 12 3 #15121c,2 7 9 3 #6fd0e8', 'turbo (A): pasek musi być pełny'],
+    ['#15121c', '1 6 14 5 #f4efe2,2 7 12 3 #15121c,2 7 9 3 #6fd0e8', 'góra: turbo, gdy pasek jest pełny. dół: hamulec'],
     ['#15121c', '2 3 5 5 #e8463c,9 3 5 5 #e8463c,2 11 12 1 #4a4458', 'szanse: miejsce 3 lub 4 zabiera jedną'],
   ],
 
   create(api) {
     const o = api.options;
-    let race, tr, line, near, dist, pic, cars, things, dust, lives, score, turbo, phase, clock, place, cam, wasA, time, lost;
+    let race, tr, line, near, dist, pic, cars, things, dust, lives, score, turbo, phase, clock, place, cam, wasUp, time, lost;
 
     const add = n => { score += n; api.score(score); };
     // Mapa odległości od osi toru służy i do rysowania, i do fizyki.
@@ -94,25 +104,32 @@ export default {
       buildTrack();
       cars = PAINT.map((c, i) => {
         const k = i === 0 ? 3 : i - 1, p = line[line.length - 5 - k * 4], off = k % 2 ? 9 : -9;
-        return { me: i === 0, c, x: p.x - Math.sin(p.a) * off, y: p.y + Math.cos(p.a) * off, h: p.a, vx: 0, vy: 0, i: line.length - 5 - k * 4, lap: -1, slip: 0, away: 0, lane: off,
+        return { me: i === 0, c, x: p.x - Math.sin(p.a) * off, y: p.y + Math.cos(p.a) * off, h: p.a, vx: 0, vy: 0, i: line.length - 5 - k * 4, lap: -1, slip: 0, st: 0, away: 0, lane: off,
           top: VMAX * Math.min(1.02, RIVALS[o.foe] + race * 0.015) * (1 - (i - 1) * 0.025), done: 0 };
       });
       dust = []; turbo = 1; phase = 'ready'; clock = 2.4; place = 4; lost = 0;
       cam = { x: cars[0].x, y: cars[0].y };
     }
-    function reset() { race = 0; lives = 3; score = 0; time = 0; wasA = false; newRace(); }
+    function reset() { race = 0; lives = 3; score = 0; time = 0; wasUp = false; newRace(); }
     const total = c => c.lap * line.length + c.i;
     const depth = (x, y) => { const gx = x / CELL | 0, gy = y / CELL | 0; return gx < 0 || gy < 0 || gx >= GN || gy >= GN ? 1e9 : dist[gy * GN + gx]; };
 
-    function drive(c, dt, tx, ty, gas, boost) {
+    // Rywale podają kierunek jazdy (tx, ty), gracz skręt kierownicy (steer od -1 do 1).
+    function drive(c, dt, tx, ty, gas, boost, steer = null) {
       const off = depth(c.x, c.y) > HALF + 2;
       let fw = c.vx * Math.cos(c.h) + c.vy * Math.sin(c.h);
-      if (gas > 0.05) c.h += clamp(wrap(Math.atan2(ty, tx) - c.h), -4.6 * dt, 4.6 * dt) * (c.slip > 0 ? 0.35 : 1);
-      const top = (c.me ? VMAX : c.top) * gas * (off ? 0.42 : 1) * (boost ? 1.45 : 1);
+      if (steer !== null) {
+        c.st += clamp(steer - c.st, -16 * dt, 16 * dt);                          // kierownica rusza płynnie, także z krzyżaka
+        // Bez skręcania auto samo lekko układa się wzdłuż toru.
+        const road = wrap(line[(c.i + 3) % line.length].a - c.h);
+        if (Math.abs(steer) < 0.15 && fw > 15 && Math.abs(road) < 1) c.h += clamp(road, -ASSIST * dt, ASSIST * dt);
+        c.h += c.st * STEER * clamp(fw / 35, fw < -4 ? -0.6 : 0.3, 1) * (c.slip > 0 ? 0.5 : 1) * dt;
+      } else if (gas > 0.05) c.h += clamp(wrap(Math.atan2(ty, tx) - c.h), -4.6 * dt, 4.6 * dt) * (c.slip > 0 ? 0.35 : 1);
+      const top = (c.me ? VMAX : c.top) * gas * (off ? 0.55 : 1) * (boost ? 1.45 : 1) * (1 - 0.2 * Math.abs(c.st));
       const cos = Math.cos(c.h), sin = Math.sin(c.h);
       fw = c.vx * cos + c.vy * sin;
       let sd = -c.vx * sin + c.vy * cos;
-      fw += clamp(top - fw, -(off ? 260 : 90) * dt, (boost ? 230 : 120) * dt);
+      fw += clamp(top - fw, -(off || gas < 0 ? 260 : 90) * dt, (boost ? 230 : 120) * dt);
       sd *= Math.exp(-(c.slip > 0 ? 0.8 : 5.5) * dt);
       c.vx = fw * cos - sd * sin; c.vy = fw * sin + sd * cos;
       c.x = clamp(c.x + c.vx * dt, 6, SIZE - 6); c.y = clamp(c.y + c.vy * dt, 6, SIZE - 6); c.slip -= dt;
@@ -153,10 +170,11 @@ export default {
         if (lives <= 0) { api.over(); return; }
         race++; newRace(); return;
       }
-      if (input.action && !wasA && turbo >= 1) { turbo = 0; lost = 1; api.buzz('turn'); api.beep(200, 900, 350, 'sawtooth', 0.04); }
-      wasA = !!input.action; lost -= dt; turbo = Math.min(1, turbo + dt / 6);
+      const up = input.y < -0.7 && Math.abs(input.x) < 0.5;
+      if (up && !wasUp && turbo >= 1) { turbo = 0; lost = 1; api.buzz('turn'); api.beep(200, 900, 350, 'sawtooth', 0.04); }
+      wasUp = up; lost -= dt; turbo = Math.min(1, turbo + dt / 6);
       const lap = me.lap;
-      drive(me, dt, input.x, input.y, Math.min(1, Math.hypot(input.x, input.y) * 1.15), lost > 0);
+      drive(me, dt, 0, 0, input.action || lost > 0 ? 1 : input.y > 0.6 ? -0.3 : 0, lost > 0, input.x);
       for (const c of cars) if (!c.me) pilot(c, dt);
       for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) {
         const a = cars[i], b = cars[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
