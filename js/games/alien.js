@@ -15,7 +15,7 @@ const ART = [
 export default {
   id: 'alien', title: 'ALIEN ATTACK', tagline: 'broń ogniw bazy',
   help: 'obcy kradną ogniwa. zestrzel złodzieja i złap ogniwo, zanim spadnie',
-  pixel: [W, H], touch: 'drag', action: 'strzał',
+  pixel: [W, H], touch: 'drag', dirs: 'x', action: 'strzał',
   options: [{ key: 'pace', label: 'Inwazja', def: 1, values: [[0, 'zwiad'], [1, 'desant'], [2, 'szturm']] }],
   bestKey: o => String(o.pace),
   icon: ['.....##.....', '...######...', '..########..', '.##..##..##.', '.##..##..##.', '.##########.', '..########..', '...#.##.#...', '..#..##..#..', '............', '....####....', '....####....'],

@@ -48,7 +48,7 @@ function smooth(pts) {
 export default {
   id: 'resoraki', title: 'RESORAKI', tagline: 'małe auta, duży wyścig',
   help: 'trzymaj A, żeby jechać, i skręcaj w lewo lub w prawo. dwa pierwsze miejsca dają awans',
-  pixel: [W, H], touch: 'analog', action: 'gaz',
+  pixel: [W, H], touch: 'analog', dirs: 'x', action: 'gaz', more: ['turbo', 'hamuj'],
   options: [{ key: 'foe', label: 'Rywale', def: 1, values: [[0, 'niedzielni'], [1, 'szybcy'], [2, 'ostrzy']] }],
   bestKey: o => String(o.foe),
   icon: ['............', '..########..', '.#........#.', '.#.######.#.', '.#.#....#.#.', '.#.#....#.#.', '.#.######.#.', '.#........#.', '.##########.', '.##########.', '..##....##..', '............'],
@@ -59,7 +59,7 @@ export default {
     ['#5b4a7a', '0 0 9 16 #b9a7c9,9 0 2 4 #f4efe2,9 8 2 4 #f4efe2', 'pobocze: mocno zwalnia'],
     ['#b9a7c9', '3 3 10 10 #d9743c,4 4 8 4 #f0a060', 'klocek: twarda przeszkoda'],
     ['#b9a7c9', '2 5 12 7 #3a3550,4 3 8 11 #3a3550,5 6 3 2 #6f6890', 'plama: auto traci przyczepność'],
-    ['#15121c', '1 6 14 5 #f4efe2,2 7 12 3 #15121c,2 7 9 3 #6fd0e8', 'góra: turbo, gdy pasek jest pełny. dół: hamulec'],
+    ['#15121c', '1 6 14 5 #f4efe2,2 7 12 3 #15121c,2 7 9 3 #6fd0e8', 'turbo: gdy pasek jest pełny. hamuj: także cofa'],
     ['#15121c', '2 3 5 5 #e8463c,9 3 5 5 #e8463c,2 11 12 1 #4a4458', 'szanse: miejsce 3 lub 4 zabiera jedną'],
   ],
 
@@ -170,11 +170,11 @@ export default {
         if (lives <= 0) { api.over(); return; }
         race++; newRace(); return;
       }
-      const up = input.y < -0.7 && Math.abs(input.x) < 0.5;
+      const up = input.b || input.up;                   // strzałki góra i dół działają na klawiaturze
       if (up && !wasUp && turbo >= 1) { turbo = 0; lost = 1; api.buzz('turn'); api.beep(200, 900, 350, 'sawtooth', 0.04); }
       wasUp = up; lost -= dt; turbo = Math.min(1, turbo + dt / 6);
       const lap = me.lap;
-      drive(me, dt, 0, 0, input.action || lost > 0 ? 1 : input.y > 0.6 ? -0.3 : 0, lost > 0, input.x);
+      drive(me, dt, 0, 0, input.c || input.down ? -0.3 : input.action || lost > 0 ? 1 : 0, lost > 0, input.x);
       for (const c of cars) if (!c.me) pilot(c, dt);
       for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) {
         const a = cars[i], b = cars[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;

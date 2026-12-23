@@ -13,14 +13,14 @@ let def = null, game = null, opts = {}, state = 'list', score = 0, last = 0, ove
 const stick = { on: false, x: 0, y: 0 };
 // x, y: płynne wychylenie od -1 do 1 (gałka) albo pełne -1/0/1 (krzyżak i klawiatura).
 const held = {
-  up: false, down: false, left: false, right: false, action: false, point: null,
+  up: false, down: false, left: false, right: false, action: false, b: false, c: false, point: null,
   get x() { return stick.on ? stick.x : held.right - held.left; },
   get y() { return stick.on ? stick.y : held.down - held.up; },
   takeDrag() { const d = drag; drag = 0; return d; },
 };
 const best = d => store.get(d.id + '.best', {});
 const loadOpts = d => Object.fromEntries(d.options.map(o => [o.key, store.get(d.id + '.' + o.key, o.def)]));
-const release = () => { for (const k of ['up', 'down', 'left', 'right', 'action']) held[k] = false; held.point = null; drag = 0; showPad(0, 0); stickReset(); };
+const release = () => { for (const k of ['up', 'down', 'left', 'right', 'action', 'b', 'c']) held[k] = false; held.point = null; drag = 0; showPad(0, 0); stickReset(); };
 
 /* ---------- menu ---------- */
 function renderList() {
@@ -39,7 +39,7 @@ function renderList() {
 }
 function route() {
   const d = games.find(g => '#' + g.id === location.hash) ?? null;
-  def = d; game = null; syncControl();
+  def = d; game = null; syncControl(); layout();
   menu.hidden = !!d; ov.hidden = !d; how.hidden = true;
   // Obudowa ma wyglądać tak samo w menu i w każdej grze: przyciski gasną, ale nie znikają.
   $('home').disabled = $('pause').disabled = !d;
@@ -141,11 +141,12 @@ function action() {
 function showPad(x, y) {
   for (const [c, on] of [['l', x < 0], ['r', x > 0], ['u', y < 0], ['d', y > 0]]) $('dp').querySelector('.' + c).classList.toggle('on', on);
 }
+const flat = () => def?.dirs === 'x';                 // gra używa tylko lewo/prawo
 const dp = $('dp'); let dpId = null, dpMain = '';
 function dpMove(e) {
-  const b = dp.getBoundingClientRect(), dx = e.clientX - b.left - b.width / 2, dy = e.clientY - b.top - b.height / 2;
-  const ax = Math.abs(dx), ay = Math.abs(dy);
-  if (Math.max(ax, ay) < 12) return;
+  const b = dp.getBoundingClientRect(), dx = e.clientX - b.left - b.width / 2, ax = Math.abs(dx);
+  let dy = e.clientY - b.top - b.height / 2, ay = Math.abs(dy);
+  if (flat()) { ay = dy = 0; } else if (Math.max(ax, ay) < 12) return;
   const x = ax > ay * 0.45 ? Math.sign(dx) : 0, y = ay > ax * 0.45 ? Math.sign(dy) : 0;
   held.left = x < 0; held.right = x > 0; held.up = y < 0; held.down = y > 0; showPad(x, y);
   const m = ax > ay ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
@@ -165,7 +166,7 @@ function stickReset() {
   knob.style.transform = '';
 }
 function joyMove(e) {
-  let dx = e.clientX - jx, dy = e.clientY - jy;
+  let dx = e.clientX - jx, dy = flat() ? 0 : e.clientY - jy;
   const d = Math.hypot(dx, dy);
   if (d > REACH) { const k = 1 - REACH / d; jx += dx * k; jy += dy * k; dx -= dx * k; dy -= dy * k; }
   knob.style.transform = `translate(${dx}px,${dy}px)`;
@@ -185,10 +186,10 @@ function joyMove(e) {
 joy.addEventListener('pointerdown', e => {
   if (joyId !== null) return;
   e.preventDefault(); joyId = e.pointerId; joy.setPointerCapture(joyId); jx = e.clientX; jy = e.clientY;
-  const b = joy.getBoundingClientRect(), r = base.offsetWidth / 2;
+  const b = joy.getBoundingClientRect(), r = base.offsetWidth / 2, ry = base.offsetHeight / 2;
   const lim = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-  const cx0 = b.left + base.offsetLeft + r, cy0 = b.top + base.offsetTop + r;
-  base.style.transform = `translate(${lim(jx, b.left + r, b.right - r) - cx0}px,${lim(jy, b.top + r - 8, b.bottom - r + 8) - cy0}px)`;
+  const cx0 = b.left + base.offsetLeft + r, cy0 = b.top + base.offsetTop + ry;
+  base.style.transform = `translate(${lim(jx, b.left + r, b.right - r) - cx0}px,${lim(jy, b.top + ry - 8, b.bottom - ry + 8) - cy0}px)`;
   joy.classList.add('on'); if (e.pointerType === 'touch') buzz('tap');
 });
 joy.addEventListener('pointermove', e => { if (e.pointerId === joyId) joyMove(e); });
@@ -200,6 +201,17 @@ joy.addEventListener('lostpointercapture', () => {
 const act = $('act');
 act.addEventListener('pointerdown', e => { act.setPointerCapture(e.pointerId); if (state === 'run' && def.action) held.action = true; });
 act.addEventListener('lostpointercapture', () => { held.action = false; });
+// Dodatkowe przyciski gry: pierwszy to input.b, drugi input.c.
+function layout() {
+  $('pad').classList.toggle('solo', !!def && !def.action);
+  dp.classList.toggle('x', flat()); joy.classList.toggle('x', flat());
+  $('more').replaceChildren(...(def?.more ?? []).map((label, i) => {
+    const b = document.createElement('button'), k = 'bc'[i]; b.textContent = label;
+    b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); if (state === 'run') held[k] = true; });
+    b.addEventListener('lostpointercapture', () => { held[k] = false; });
+    return b;
+  }));
+}
 let fired = false;                                   // click po przytrzymaniu strzału nie może restartować gry
 act.addEventListener('pointerdown', () => { fired = state === 'run' && !!def?.action; });
 act.addEventListener('click', () => { if (!fired) action(); fired = false; });
@@ -238,7 +250,7 @@ document.addEventListener('pointermove', e => {
   if (def.touch === 'analog') {                      // cały ekran działa jak gałka, w każdym kierunku
     if (state !== 'run') return;
     const d = Math.hypot(dx, dy), k = d > REACH ? REACH / d : 1;
-    stick.on = true; stick.x = curve(dx * k); stick.y = curve(dy * k);
+    stick.on = true; stick.x = curve(dx * k); stick.y = flat() ? 0 : curve(dy * k);
     if (d > REACH) { sx += dx * (1 - k); sy += dy * (1 - k); }
     return;
   }
@@ -273,6 +285,7 @@ $('pause').onclick = pause;
 $('home').onclick = () => { location.hash = ''; };
 
 const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right' };
+const EXTRA = { KeyX: 'b', KeyC: 'c' };
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -287,12 +300,14 @@ document.addEventListener('keydown', e => {
     e.preventDefault(); if (e.repeat) return;
     const was = state; action();
     if (was === 'run' && def.action) held.action = true;
-  } else if (e.code === 'KeyP') pause();
+  } else if (EXTRA[e.code]) { if (state === 'run') held[EXTRA[e.code]] = true; }
+  else if (e.code === 'KeyP') pause();
   else if (e.code === 'Escape' && def) { if (!how.hidden) how.hidden = true; else if (state === 'run') pause(); else location.hash = ''; }
   else if (e.code === 'KeyM') $('mute').click();
 });
 document.addEventListener('keyup', e => {
   if (KEYS[e.code]) held[KEYS[e.code]] = false;
+  if (EXTRA[e.code]) held[EXTRA[e.code]] = false;
   if (e.code === 'Space' || e.code === 'Enter') held.action = false;
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'run') pause(); });
@@ -318,6 +333,14 @@ const syncControl = () => {
   for (const b of document.querySelectorAll('.ctl')) { b.ariaPressed = useStick; b.textContent = 'joystick: ' + (useStick ? 'wł.' : 'wył.'); }
 };
 for (const b of document.querySelectorAll('.ctl')) b.onclick = () => { store.set(stickKey(), !useStick); syncControl(); };
+
+let swap = store.get('arcade.swap', false);
+const syncSide = () => {
+  release(); $('pad').classList.toggle('swap', swap);
+  for (const b of document.querySelectorAll('.side')) b.textContent = 'A po ' + (swap ? 'prawej' : 'lewej');
+};
+for (const b of document.querySelectorAll('.side')) b.onclick = () => { swap = !swap; store.set('arcade.swap', swap); syncSide(); };
+syncSide();
 
 let sound = store.get('arcade.sound', true);
 const syncSound = () => { setSound(sound); $('mute').ariaPressed = sound; };

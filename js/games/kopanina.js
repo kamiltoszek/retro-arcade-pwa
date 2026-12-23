@@ -11,8 +11,8 @@ const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export default {
   id: 'kopanina', title: 'KOPANINA', tagline: 'mecz na orliku',
-  help: 'atakujesz w górę. krótkie A podaje, dłuższe strzela, a po strzale wychyl gałkę, by podkręcić piłkę',
-  pixel: [W, H], touch: 'analog', action: 'kop',
+  help: 'atakujesz w górę. A strzela, im dłużej trzymasz, tym mocniej. po strzale wychyl gałkę, by podkręcić piłkę',
+  pixel: [W, H], touch: 'analog', action: 'strzał', more: ['podaj'],
   options: [{ key: 'foe', label: 'Rywal', def: 1, values: [[0, 'podwórko'], [1, 'liga'], [2, 'mistrz']] }],
   bestKey: o => String(o.foe),
   icon: ['............', '...######...', '..#..##..#..', '.#...##...#.', '.#..####..#.', '.#########..', '.##.####.##.', '.#...##...#.', '.#..#..#..#.', '..##....##..', '...######...', '............'],
@@ -20,16 +20,16 @@ export default {
   legend: [
     ['#4f9a4a', '7 0 3 2 #fff1a8,6 3 5 3 #5a3a28,6 5 5 2 #f0c090,5 7 7 4 #e8463c,6 11 5 2 #f4efe2,6 13 2 2 #1c1a22,9 13 2 2 #1c1a22', 'twój zawodnik: kreska wskazuje, kim grasz'],
     ['#4f9a4a', '6 3 5 3 #5a3a28,6 5 5 2 #f0c090,5 7 7 4 #3f6fd8,6 11 5 2 #ffd257,6 13 2 2 #1c1a22,9 13 2 2 #1c1a22', 'rywal: atakuje w dół'],
-    ['#4f9a4a', '2 9 3 3 #ffffff,7 10 1 1 #d5f0c8,9 10 1 1 #d5f0c8,11 10 1 1 #d5f0c8,13 10 1 1 #d5f0c8', 'krótkie A: podanie do kolegi z przodu'],
-    ['#4f9a4a', '3 12 3 3 #ffffff,5 9 1 1 #d5f0c8,7 6 1 1 #d5f0c8,10 4 1 1 #d5f0c8,13 3 1 1 #d5f0c8,2 2 9 2 #1c1a22,2 2 6 2 #ffd257', 'przytrzymane A: strzał. potem podkręć gałką'],
-    ['#4f9a4a', '1 8 8 4 #e8463c,9 9 4 2 #f4efe2,13 10 2 2 #ffffff', 'A bez piłki: wślizg. pudło kosztuje czas'],
+    ['#4f9a4a', '2 9 3 3 #ffffff,7 10 1 1 #d5f0c8,9 10 1 1 #d5f0c8,11 10 1 1 #d5f0c8,13 10 1 1 #d5f0c8', 'podaj: piłka do kolegi z przodu'],
+    ['#4f9a4a', '3 12 3 3 #ffffff,5 9 1 1 #d5f0c8,7 6 1 1 #d5f0c8,10 4 1 1 #d5f0c8,13 3 1 1 #d5f0c8,2 2 9 2 #1c1a22,2 2 6 2 #ffd257', 'A: strzał, dłużej to mocniej. podkręć gałką'],
+    ['#4f9a4a', '1 8 8 4 #e8463c,9 9 4 2 #f4efe2,13 10 2 2 #ffffff', 'bez piłki oba przyciski: wślizg. pudło kosztuje czas'],
     ['#4f9a4a', '0 0 16 3 #7a4e30,0 3 16 1 #f4efe2,8 9 3 3 #ffffff,5 6 1 1 #d5f0c8,3 9 1 1 #d5f0c8', 'banda: piłka odbija się, nie ma autów'],
     ['#15121c', '1 5 4 5 #e8463c,11 5 4 5 #3f6fd8,7 7 2 1 #f4efe2', 'wygrana: dalej. remis: gra do złotego gola'],
   ],
 
   create(api) {
     const o = api.options;
-    let men, ball, me, goals, left, round, score, phase, clock, cam, wasA, charge, time, kit, curl, won;
+    let men, ball, me, goals, left, round, score, phase, clock, cam, wasA, wasB, charge, time, kit, curl, won;
 
     const add = n => { score += n; api.score(score); };
     const fwd = (t, y) => t ? y / PH : 1 - y / PH;                        // 0 przy własnej bramce, 1 przy cudzej
@@ -53,7 +53,7 @@ export default {
       goals = [0, 0]; left = MATCH; kit = KITS[1 + round % (KITS.length - 1)]; phase = 'play'; won = false; lineUp(0);
       cam = { x: PW / 2, y: PH / 2 };
     }
-    function reset() { round = 0; score = 0; time = 0; wasA = false; newMatch(); api.beep(1400, 1500, 250, 'square', 0.03); }
+    function reset() { round = 0; score = 0; time = 0; wasA = wasB = false; newMatch(); api.beep(1400, 1500, 250, 'square', 0.03); }
 
     function kick(m, dx, dy, v, vz = 0) {
       const d = Math.hypot(dx, dy) || 1;
@@ -135,7 +135,7 @@ export default {
       if (own && own.t !== t && !own.gk && ball.safe <= 0 && m.down <= 0 && far(m, ball) < 7 && Math.random() < (t ? foe().rate : 1.4) * dt) { take(m); if (t) api.buzz('warn'); }
     }
     function human(dt, input) {
-      const own = ball.own === me, press = input.action && !wasA;
+      const own = ball.own === me, press = input.action && !wasA, tap = input.b && !wasB;
       if (!own && !(ball.own && ball.own.t === 0)) {                        // przełączanie na najbliższego, bez migotania
         const c = closest(0); if (c !== me && me.slide <= 0 && far(c, ball) + 12 < far(me, ball)) me = c;
       }
@@ -147,12 +147,13 @@ export default {
       }
       move(me, input.x, input.y, own ? ME * 0.95 : ME, dt);
       if (own) {
+        if (tap) { charge = null; pass(me); return; }
         if (press) charge = 0;
         if (charge !== null) {
           charge += dt;
-          if (!input.action || charge > 0.5) { if (charge < 0.17) pass(me); else shoot(me, clamp((charge - 0.17) / 0.33, 0, 1), input.x * 1.2); charge = null; }
+          if (!input.action || charge > 0.5) { const power = clamp((charge - 0.08) / 0.42, 0, 1); charge = null; shoot(me, power, input.x * 1.2); }
         }
-      } else if (press && !(ball.own && ball.own.t === 0) && me.down <= 0) { me.slide = 0.26; api.beep(300, 120, 120, 'sawtooth', 0.03); }
+      } else if ((press || tap) && !(ball.own && ball.own.t === 0) && me.down <= 0) { me.slide = 0.26; api.beep(300, 120, 120, 'sawtooth', 0.03); }
       else if (ball.own?.t === 1 && !ball.own.gk && ball.safe <= 0 && far(me, ball) < 7 && Math.random() < 3 * dt) take(me);
     }
     function roll(dt, input) {
@@ -194,7 +195,7 @@ export default {
       const k = Math.min(1, dt * 5);
       cam.x += (ball.x - cam.x) * k; cam.y += (ball.y + (ball.own ? ball.own.fy * 22 : 0) - cam.y) * k;
       if (phase !== 'play') {
-        wasA = !!input.action;
+        wasA = !!input.action; wasB = !!input.b;
         if ((clock -= dt) > 0) return;
         if (phase === 'goal') { if (left <= 0) { finish(); return; } phase = 'play'; lineUp(won ? 1 : 0); return; }
         if (!won) { api.over(); return; }
@@ -206,7 +207,7 @@ export default {
         api.beep(900, 1400, 300, 'square', 0.04); api.buzz('warn');          // remis: złoty gol
       }
       for (const m of men) m.down -= dt;
-      human(dt, input); wasA = !!input.action;
+      human(dt, input); wasA = !!input.action; wasB = !!input.b;
       for (const m of men) { if (m.gk) keeper(m, dt); else if (m !== me) brain(m, dt); }
       for (const a of men) for (const b of men) if (a.t === b.t && a !== b && !a.gk && !b.gk) {   // koledzy się nie zlewają
         const d = far(a, b); if (d < 9 && d > 0 && a !== me) { a.x += (a.x - b.x) / d * 20 * dt; a.y += (a.y - b.y) / d * 20 * dt; }

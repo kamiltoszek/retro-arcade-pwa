@@ -21,7 +21,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export default {
   id: 'cegly', title: 'CEGŁY', tagline: 'rozbij mur',
   help: 'odbijaj piłkę paletką i łap bonusy. brzeg paletki odbija mocniej w bok',
-  pixel: [W, H], touch: 'drag', action: 'wypuść',
+  pixel: [W, H], touch: 'drag', dirs: 'x', action: 'wypuść',
   options: [{ key: 'pace', label: 'Piłka', def: 1, values: [[0, 'wolna'], [1, 'żwawa'], [2, 'szybka']] }],
   bestKey: o => String(o.pace),
   icon: ['###.####.###', '###.####.###', '............', '#.####.####.', '#.####.####.', '............', '......##....', '......##....', '............', '............', '...######...', '...######...'],

@@ -36,6 +36,7 @@ h1{margin:0;font-size:clamp(26px,9vw,40px);line-height:1.05;font-weight:400}
 .opts button{background:none;border:2px solid var(--px);color:var(--px);padding:6px 9px;min-height:40px;border-radius:4px;font-size:12px}
 .opts button[aria-pressed=true]{background:var(--px);color:var(--lcd)}
 .go{background:var(--px);color:var(--lcd);border:0;padding:10px 22px;min-height:44px;border-radius:4px}
+.ov .go{position:sticky;bottom:0;flex-shrink:0;box-shadow:0 0 0 4px var(--lcd)}
 #list{width:100%;display:grid;gap:4px}
 #list button{display:grid;grid-template-columns:30px 1fr auto;align-items:center;gap:10px;text-align:left;width:100%;padding:2px 8px;line-height:1.15;font-size:15px;border:2px solid var(--px);border-radius:4px;background:none;color:var(--px)}
 #list button.sel{background:var(--px);color:var(--lcd)}
@@ -43,12 +44,25 @@ h1{margin:0;font-size:clamp(26px,9vw,40px);line-height:1.05;font-weight:400}
 #list small{display:block;font-size:10px;line-height:1.2}
 #list em{font-style:normal;font-size:13px}
 .pad{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:12px;padding:4px 6px 0 14px}
+/* Układ zależy od gry (pola dirs i more), strony można zamienić; wysokość jest stała, więc konsolka się nie zmienia. */
+.btns,.more{display:flex;align-items:center;gap:10px}
+.more{flex-direction:column}.more:empty{display:none}
+.more button{width:62px;height:62px;border-radius:50%;border:0;padding:0;background:radial-gradient(circle at 35% 30%,#7d848e,#4a5059 60%,#2b2f35);box-shadow:0 4px 0 #17191c,0 6px 12px #0006;color:#fff;font-size:10px;touch-action:none}
+.more button:active{transform:translateY(3px);box-shadow:0 1px 0 #17191c}
+.pad.swap{grid-template-columns:1fr auto;padding:4px 14px 0 6px}
+.pad.swap .btns{order:2;flex-direction:row-reverse}
+.pad.swap .dp{justify-self:start}.pad.swap .joy .base{right:auto;left:6px}
+.pad.solo{grid-template-columns:1fr;padding:4px 0 0}.pad.solo .btns{display:none}
+.pad.solo .dp{justify-self:center}.pad.solo .joy .base{left:calc(50% - 69px);right:auto}
 .dp{position:relative;width:150px;height:150px;justify-self:end;touch-action:none;cursor:pointer}
 .dp i{position:absolute;width:52px;height:52px;display:grid;place-items:center;font-style:normal;background:#16181b;color:#7c8088;font-size:18px;box-shadow:0 3px 0 #000}
 .dp i.on{color:#fff;transform:translateY(2px);box-shadow:0 1px 0 #000}
 .dp .u{left:49px;top:0;border-radius:8px 8px 2px 2px}.dp .d{left:49px;bottom:0;border-radius:2px 2px 8px 8px}
 .dp .l{left:0;top:49px;border-radius:8px 2px 2px 8px}.dp .r{right:0;top:49px;border-radius:2px 8px 8px 2px}
 .dp::after{content:"";position:absolute;left:49px;top:49px;width:52px;height:52px;background:#16181b}
+.dp.x .u,.dp.x .d,.dp.x::after{display:none}
+.dp.x{width:164px}.dp.x i{width:78px;height:104px;top:20px;border-radius:14px;font-size:26px}
+.joy.x .base{height:92px;top:26px;border-radius:46px;background:#101114}
 .joy{position:relative;width:100%;height:150px;touch-action:none;cursor:grab}
 .joy .base{position:absolute;right:6px;top:6px;width:138px;height:138px;border-radius:50%;background:radial-gradient(circle,#0d0e10 0 30%,#16181b 31% 100%);box-shadow:inset 0 3px 8px #000,0 1px 0 #ffffff1a;display:grid;place-items:center}
 .joy .knob{width:70px;height:70px;border-radius:50%;background:radial-gradient(circle at 38% 30%,#6a7079,#3d424a 55%,#24272c);box-shadow:0 5px 8px #000a,inset 0 0 0 5px #0002}
@@ -56,5 +70,5 @@ h1{margin:0;font-size:clamp(26px,9vw,40px);line-height:1.05;font-weight:400}
 .ab{display:flex;flex-direction:column;align-items:center;gap:8px;color:#b4b9c0;font-size:11px;width:84px}
 .ab button{width:78px;height:78px;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,#f06a5f,var(--acc) 60%,#a92d24);box-shadow:0 4px 0 #6d1c16,0 6px 12px #0006;color:#fff;font-size:18px;touch-action:none}
 .ab button:active{transform:translateY(3px);box-shadow:0 1px 0 #6d1c16}
-@media(max-height:640px){.dev{gap:6px;padding:8px 14px 10px}.scr{width:min(100%,calc((100dvh - 236px)*var(--ratio)))}.joy{height:126px}.joy .base{width:118px;height:118px;top:4px}.joy .knob{width:60px;height:60px}.dp{width:126px;height:126px}.dp i,.dp::after{width:44px;height:44px}.dp .u,.dp .d,.dp::after{left:41px}.dp .l,.dp .r,.dp::after{top:41px}.ab button{width:62px;height:62px}}
+@media(max-height:640px){.dev{gap:6px;padding:8px 14px 10px}.scr{width:min(100%,calc((100dvh - 236px)*var(--ratio)))}.joy{height:126px}.joy .base{width:118px;height:118px;top:4px}.joy .knob{width:60px;height:60px}.dp{width:126px;height:126px}.dp i,.dp::after{width:44px;height:44px}.dp .u,.dp .d,.dp::after{left:41px}.dp .l,.dp .r,.dp::after{top:41px}.ab button{width:62px;height:62px}.ab{width:66px}.btns{gap:6px}.more button{width:50px;height:50px;font-size:9px}.pad{gap:6px;padding-left:4px}.pad.swap{padding-right:4px}.pad.solo .joy .base{left:calc(50% - 59px)}.joy.x .base{height:80px;top:22px}.dp.x{width:136px}.dp.x i{width:65px;height:90px;top:16px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

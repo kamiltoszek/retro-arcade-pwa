@@ -2,7 +2,7 @@ const COLS = 16, ROWS = 20, SPEEDS = [230, 140, 75];
 
 export default {
   id: 'snake', title: 'SNAKE', tagline: 'zjadaj i rośnij',
-  help: 'przesuwaj palcem po ekranie albo używaj krzyżaka',
+  help: 'przesuwaj palcem po ekranie albo używaj joysticka lub krzyżaka',
   touch: 'swipe', action: null,
   options: [
     { key: 'speed', label: 'Prędkość', def: 1, live: true, values: [[0, 'wolno'], [1, 'normalnie'], [2, 'szybko']] },
