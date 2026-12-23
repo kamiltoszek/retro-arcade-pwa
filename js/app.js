@@ -7,6 +7,7 @@ const cv = $('cv'), cx = cv.getContext('2d'), scr = $('scr'), ov = $('ov'), menu
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* tryb prywatny */ } },
+  del(k) { try { localStorage.removeItem(k); } catch { /* tryb prywatny */ } },
 };
 
 let def = null, game = null, opts = {}, state = 'list', score = 0, last = 0, overAt = 0, sel = 0, drag = 0;
@@ -21,6 +22,25 @@ const held = {
 const best = d => store.get(d.id + '.best', {});
 const loadOpts = d => Object.fromEntries(d.options.map(o => [o.key, store.get(d.id + '.' + o.key, o.def)]));
 const release = () => { for (const k of ['up', 'down', 'left', 'right', 'action', 'b', 'c']) held[k] = false; held.point = null; drag = 0; showPad(0, 0); stickReset(); };
+
+/* ---------- zapis partii ---------- */
+// Zapis to { v: wersja, o: opcje partii, d: dane gry }. Zepsuty albo z nowszej wersji traktujemy jak brak zapisu.
+function loadSave(d) {
+  const s = d.saves ? store.get(d.id + '.save', null) : null;
+  if (!s || typeof s !== 'object' || !s.d || !(s.v <= d.saves)) return null;
+  try {
+    const data = s.v === d.saves ? s.d : d.migrate?.(s.d, s.v);
+    return data ? { o: s.o, d: data } : null;
+  } catch { return null; }
+}
+function resume() {
+  const s = loadSave(def);
+  if (!s || !game.resume) return false;
+  const old = { ...opts };
+  for (const o of def.options) if (o.values.some(([v]) => v === s.o?.[o.key])) opts[o.key] = s.o[o.key];
+  try { if (game.resume()) return true; } catch { /* uszkodzone dane: zaczynamy od nowa */ }
+  Object.assign(opts, old); return false;
+}
 
 /* ---------- menu ---------- */
 function renderList() {
@@ -49,7 +69,8 @@ function route() {
   sel = games.indexOf(d); document.title = d.title + ' · Retro Arcade';
   opts = loadOpts(d);
   $('actL').textContent = d.action ?? 'pauza';
-  game = d.create({ options: opts, beep, buzz, over, score(n) { score = n; $('sc').textContent = n; } });
+  game = d.create({ options: opts, beep, buzz, over, score(n) { score = n; $('sc').textContent = n; },
+    save(v) { if (v) store.set(d.id + '.save', { v: d.saves, o: opts, d: v }); else store.del(d.id + '.save'); }, load: () => loadSave(d)?.d ?? null });
   game.reset(); score = 0; $('sc').textContent = 0; state = 'ready'; size();
   show(d.title, d.help);
   if (!store.get(d.id + '.seen', false)) showHow();   // przy pierwszym wejściu instrukcja otwiera się sama
@@ -73,7 +94,11 @@ $('howOk').onclick = () => { how.hidden = true; };
 /* ---------- przebieg gry ---------- */
 function show(t, p) {
   $('ovT').textContent = t; $('ovP').textContent = p;
-  $('go').textContent = state === 'pause' ? 'dalej' : 'graj';
+  const saved = state !== 'pause' && !!loadSave(def);
+  $('go').textContent = state === 'pause' ? 'dalej' : saved ? 'kontynuuj' : 'graj';
+  $('fresh').hidden = !saved; $('fresh').textContent = 'nowa gra'; sure = false;
+  $('copy').hidden = !saved; $('copy').textContent = 'kopiuj zapis';
+  $('paste').hidden = !def.saves || state === 'pause'; $('paste').textContent = 'wklej zapis';
   $('opts').replaceChildren(...def.options.filter(o => state !== 'pause' || o.live).map(o => {
     const g = document.createElement('div'); g.className = 'opts'; g.role = 'group'; g.ariaLabel = o.label;
     for (const [v, label] of o.values) {
@@ -90,10 +115,31 @@ function show(t, p) {
   showBest(); ov.hidden = false;
 }
 const showBest = () => { $('hi').textContent = best(def)[def.bestKey(opts)] || 0; };
+let sure = false;                                    // nowa gra kasuje zapis, więc prosi o drugie naciśnięcie
+$('fresh').onclick = () => {
+  if (!sure) { sure = true; $('fresh').textContent = 'skasować zapis?'; return; }
+  store.del(def.id + '.save'); start();
+};
+// Przenoszenie zapisu między urządzeniami: tekst „id:base64”, bo wyczyszczenie przeglądarki kasuje localStorage.
+$('copy').onclick = async () => {
+  const code = def.id + ':' + btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(store.get(def.id + '.save', null)))));
+  try { await navigator.clipboard.writeText(code); $('copy').textContent = 'skopiowano'; } catch { prompt('Skopiuj zapis gry:', code); }
+};
+$('paste').onclick = () => {
+  const code = prompt('Wklej zapis gry (zastąpi obecny):')?.trim(); if (!code) return;
+  const old = store.get(def.id + '.save', null);
+  try {
+    const [id, body] = code.split(':'); if (id !== def.id) throw 0;
+    store.set(def.id + '.save', JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(body), c => c.charCodeAt(0)))));
+    // Próbne wznowienie: kod, którego gra nie przyjmie, nie może zastąpić dobrego zapisu.
+    if (!resume()) throw 0;
+    show(def.title, def.help);
+  } catch { if (old) store.set(def.id + '.save', old); else store.del(def.id + '.save'); show(def.title, def.help); $('paste').textContent = 'zły kod zapisu'; }
+};
 function start() {
   if (!how.hidden) { how.hidden = true; return; }
   if (state === 'over' && performance.now() - overAt < 500) return;   // ochrona przed przypadkowym restartem
-  if (state !== 'pause') { game.reset(); score = 0; $('sc').textContent = 0; }
+  if (state !== 'pause') { score = 0; $('sc').textContent = 0; if (!resume()) game.reset(); showBest(); }
   drag = 0; state = 'run'; ov.hidden = true;
 }
 function pause() {
@@ -103,6 +149,7 @@ function pause() {
 function over(win) {
   state = 'over'; overAt = performance.now(); release();
   const all = best(def), k = def.bestKey(opts), rec = score > (all[k] || 0);
+  if (def.saves) store.del(def.id + '.save');
   buzz(win || rec ? 'record' : 'over');
   if (rec) { all[k] = score; store.set(def.id + '.best', all); }
   show(win ? 'WYGRANA!' : 'KONIEC', `wynik: ${score}` + (rec ? ' · nowy rekord!' : ''));

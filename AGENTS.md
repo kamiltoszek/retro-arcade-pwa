@@ -12,7 +12,9 @@ Interfejs, komentarze i commity są po polsku, z pełnymi znakami diakrytycznymi
 | `js/games/index.js` | Lista gier, kolejność jak w menu |
 | `js/sound.js`, `js/haptics.js` | Dźwięki i nazwane wibracje; gra dostaje je przez `api` |
 | `js/px.js` | `digits()`: cyfry 3×5 rysowane na canvasie |
+| `js/games/rubiez/` | Moduły Rubieży: dane, zasady, walka, zdarzenia, ekrany. Plany faz: `docs/rubiez/` |
 | `tools/smoke.mjs` | Test wszystkich gier bez przeglądarki |
+| `tools/rubiez.mjs` | Test zasad Rubieży; uruchamiaj po każdej zmianie w tej grze |
 | `sw.js` | Service worker: najpierw cache, wersja w `CACHE`, lista plików w `ASSETS` |
 
 Stany powłoki: `list` → `ready` → `run` ⇄ `pause` → `over`. `update` działa tylko w `run`, a `draw` zawsze, także przed startem i po końcu gry.
@@ -33,9 +35,11 @@ Moduł eksportuje domyślnie obiekt:
 | `bestKey(o)` | Klucz rekordu, zwykle poziom trudności. Zmień go, gdy trudność zmieni się tak, że stare rekordy nie mają sensu |
 | `icon` | 12 wierszy po 12 znaków, `#` to piksel |
 | `legend` | Instrukcja, najwyżej 7 pozycji: `[tło, 'x y w h kolor,…' na polu 16×16, opis]`. Opis do ok. 50 znaków |
-| `create(api)` | Zwraca `{ reset, update(dt, input), draw(cx, W), press?(x, y), optionChanged?(key, old) }` |
+| `saves` | Numer wersji zapisu partii. Powłoka pokazuje wtedy „kontynuuj / nowa gra”, a gra musi mieć `resume()`. Opcjonalne `migrate(dane, wersja)` podnosi stary zapis |
+| `create(api)` | Zwraca `{ reset, update(dt, input), draw(cx, W), press?(x, y), optionChanged?(key, old), resume?() }` |
 
 - `api`: `options` (żywy obiekt, czytaj na bieżąco), `score(n)` (ustawia wynik, nie dodaje), `over(win?)`, `beep(od, do, ms, typ, głośność)`, `buzz(nazwa)`. Nazwy wibracji: `tap turn hit pick place warn level hurt`; `over` i `record` wysyła powłoka.
+- Zapis partii: `api.save(dane)` (JSON, `null` kasuje) i `api.load()` (dane albo `null`). `resume()` wczytuje stan, ustawia wynik i zwraca `true`. `reset()` nie może zapisywać, bo powłoka woła je już przy wejściu do gry. Po `over` zapis kasuje powłoka. Ona też daje przyciski „kopiuj zapis” i „wklej zapis”.
 - `input`: `x`, `y` od −1 do 1 (gałka płynnie, reszta −1/0/1), `up/down/left/right`, `action`, `b`, `c`, `point {x, y}` od 0 do 1 albo `null`, `takeDrag()` (przesunięcie od ostatniego odczytu, ułamek szerokości ekranu).
 - `dt` jest w sekundach, najwyżej 0,05. Przyciski to stan, nie zdarzenie: naciśnięcie wykrywaj sam (`input.action && !wasA`).
 - `reset()` musi ustawić cały stan. Powłoka woła go przy wejściu do gry i przed każdą partią.
@@ -54,7 +58,7 @@ Moduł eksportuje domyślnie obiekt:
 - **Własne projekty.** Gra może nawiązywać do klasyka gatunku, ale ma własną nazwę, grafikę, poziomy i pomysł.
 - **Ta sama konsolka wszędzie.** Obudowa i ekran nie zmieniają rozmiaru między grami i menu.
 - **Bez wstrząsów i błysków ekranu.** Zdarzenia sygnalizuj cząstkami, dźwiękiem i wibracją.
-- **Gra ma stawiać wyzwanie i być sprawiedliwa.** Coś musi naciskać na gracza (fala, czas, rywale), a układ losowy zawsze musi dać się przejść. Bezczynny gracz ma przegrać, i to z wynikiem dużo niższym niż grający. Wyjątki: Cegły czekają na wypuszczenie piłki, a Snake bez ścian może krążyć bez końca.
+- **Gra ma stawiać wyzwanie i być sprawiedliwa.** Coś musi naciskać na gracza (fala, czas, rywale), a układ losowy zawsze musi dać się przejść. Bezczynny gracz ma przegrać, i to z wynikiem dużo niższym niż grający. Wyjątki: Cegły czekają na wypuszczenie piłki, Snake bez ścian może krążyć bez końca, a w Rubieży czas płynie tylko w podróży.
 - **Sterowanie pod kciuki.** Dobierz `dirs` i `more` do gry. Nie chowaj ważnych akcji pod długością naciśnięcia ani pod przypadkowym wychyleniem gałki.
 - **Instrukcja jest obowiązkowa**, a jej obrazki mają wyglądać jak w grze.
 
@@ -74,7 +78,7 @@ Pułapki:
 
 ## Dane w `localStorage`
 
-`<id>.<opcja>`, `<id>.best` (obiekt `bestKey` → wynik), `<id>.seen` (instrukcja pokazana), `<id>.stick` (joystick w danej grze), `arcade.stick`, `arcade.swap`, `arcade.sound`, `arcade.haptics`. Nie zmieniaj `id` ani kluczy istniejących gier, bo gracze stracą rekordy.
+`<id>.<opcja>`, `<id>.best` (obiekt `bestKey` → wynik), `<id>.seen` (instrukcja pokazana), `<id>.save` (zapis partii `{ v, o, d }`), `<id>.stick` (joystick w danej grze), `arcade.stick`, `arcade.swap`, `arcade.sound`, `arcade.haptics`. Nie zmieniaj `id` ani kluczy istniejących gier, bo gracze stracą rekordy.
 
 ## Publikacja
 

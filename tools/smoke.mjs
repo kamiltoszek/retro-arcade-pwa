@@ -12,7 +12,7 @@ Math.random = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (
 
 // Atrapa canvasu: każda metoda sprawdza, czy dostała poprawne liczby.
 let drawn = 0;
-const fakeCanvas = () => new Proxy({}, {
+const fakeCanvas = () => new Proxy({ measureText: t => ({ width: String(t).length * 7 }) }, {
   get: (o, k) => k in o ? o[k] : (...a) => { drawn++; if (a.some(v => v === undefined || (typeof v === 'number' && !Number.isFinite(v)))) throw Error(`${String(k)}(${a.map(String)}) dostało złą wartość`); },
   set: (o, k, v) => { if (typeof v === 'string' && /NaN|undefined/.test(v) || v === undefined) throw Error(`${String(k)} = ${v}`); o[k] = v; return true; },
 });
@@ -24,8 +24,8 @@ const buzzes = new Set([...read('js/haptics.js').matchAll(/(\w+): \[+\d/g)].map(
 /* ---------- pliki ---------- */
 const assets = [...read('sw.js').match(/ASSETS = \[([\s\S]*?)\];/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
 for (const a of assets) if (!existsSync(new URL(a, ROOT))) fail('sw.js', `ASSETS wskazuje nieistniejący plik ${a}`);
-for (const dir of ['js/', 'js/games/']) for (const f of readdirSync(new URL(dir, ROOT))) {
-  if (f.endsWith('.js') && !assets.includes(dir + f)) fail('sw.js', `brak ${dir + f} w ASSETS, gra nie zadziała offline`);
+for (const f of readdirSync(new URL('js/', ROOT), { recursive: true })) {
+  if (f.endsWith('.js') && !assets.includes('js/' + f)) fail('sw.js', `brak js/${f} w ASSETS, gra nie zadziała offline`);
 }
 for (const f of readdirSync(new URL('js/games/', ROOT))) if (f !== 'index.js' && f.endsWith('.js') && !games.some(g => g.id + '.js' === f)) fail('index.js', `${f} nie jest na liście gier albo ma inne id`);
 if (new Set(games.map(g => g.id)).size !== games.length) fail('index.js', 'powtórzone id gry');
@@ -41,6 +41,7 @@ function declaration(g) {
   if (g.more && (g.more.length > 2 || g.action === null)) bad('more: najwyżej 2 przyciski i tylko razem z action');
   if (g.icon?.length !== 12 || g.icon.some(r => !/^[.#]{12}$/.test(r))) bad('icon musi mieć 12 wierszy po 12 znaków . lub #');
   for (const o of g.options ?? []) if (!o.values?.some(([v]) => v === o.def)) bad(`opcja ${o.key}: def nie ma na liście values`);
+  if (g.saves !== undefined && !(Number.isInteger(g.saves) && g.saves > 0)) bad('saves to numer wersji zapisu od 1');
   if (!g.options) bad('brak options');
   if (!g.legend?.length || g.legend.length > 7) bad('legend musi mieć od 1 do 7 pozycji');
   for (const [bg, rects, text] of g.legend ?? []) {
@@ -56,14 +57,16 @@ function declaration(g) {
 /* ---------- rozgrywka ---------- */
 const combos = opts => opts.reduce((all, o) => all.flatMap(c => o.values.map(([v]) => ({ ...c, [o.key]: v }))), [{}]);
 function play(g, options, mode) {
-  let score = 0, over = 0, games = 0, best = 0, t = 0, next = 0, moved = 0;
+  let saved = null, score = 0, over = 0, games = 0, best = 0, t = 0, next = 0, moved = 0;
   const api = {
     options, beep(...a) { if (a.slice(0, 3).some(v => v !== undefined && !(v > 0))) throw Error(`beep(${a}): częstotliwości i czas muszą być dodatnie`); },
     buzz(k) { if (!buzzes.has(k)) throw Error(`nieznana wibracja: ${k}`); }, over() { over++; },
     score(n) { if (!Number.isFinite(n) || n < 0) throw Error(`zły wynik: ${n}`); score = n; },
+    save(v) { saved = v && JSON.stringify(v); }, load: () => saved && JSON.parse(saved),   // przez JSON, jak w localStorage
   };
   const input = { x: 0, y: 0, up: false, down: false, left: false, right: false, action: false, b: false, c: false, point: null, takeDrag() { const d = moved; moved = 0; return d; } };
   const cx = fakeCanvas(), game = g.create(api);
+  if (g.saves && typeof game.resume !== 'function') fail(g.id, 'gra z saves musi mieć resume()');
   const where = () => `[${Object.values(options)}] ${mode}, ${t.toFixed(1)} s`;
   try {
     game.reset(); game.draw(cx, 320); game.reset();             // powłoka rysuje przed startem i resetuje drugi raz
@@ -82,7 +85,8 @@ function play(g, options, mode) {
       game.update(dt, input); t += dt;
       if (Math.random() < 0.1) { drawn = 0; game.draw(cx, 320); if (!drawn) throw Error('draw niczego nie narysowało'); }
       if (over > 1) throw Error('over() wywołane więcej niż raz w jednej partii');
-      if (over) { game.draw(cx, 320); best = Math.max(best, score); games++; over = 0; score = 0; game.reset(); }
+      if (over) { game.draw(cx, 320); best = Math.max(best, score); games++; over = 0; score = 0; saved = null; game.reset(); }
+      if (g.saves && saved && Math.random() < 0.002 && !game.resume()) throw Error('resume() odrzuciło własny zapis');
     }
     for (const o of g.options) if (o.live) for (const [v] of o.values) { const old = options[o.key]; options[o.key] = v; game.optionChanged?.(o.key, old); game.update(1 / 60, input); }
   } catch (e) { fail(g.id, `${where()}: ${e.message}${e.stack?.match(/games\/[\w.]+:\d+/) ? ' (' + e.stack.match(/games\/[\w.]+:\d+/)[0] + ')' : ''}`); }
@@ -100,7 +104,8 @@ for (const g of picked) {
     for (const mode of ['losowo', 'bez ruchu']) { const r = play(g, { ...options }, mode); ended += r.games; best = Math.max(best, r.best); }
   }
   if (keys.size !== sets.length) fail(g.id, 'różne opcje mają ten sam klucz rekordu');
-  if (!ended) fail(g.id, 'żadna partia się nie skończyła');
+  // Długie gry z zapisem nie muszą się skończyć w tym czasie; koniec partii sprawdza ich własny test.
+  if (!ended && !g.saves) fail(g.id, 'żadna partia się nie skończyła');
   console.log(`${errors.length > before ? 'BŁĄD' : 'ok  '} ${g.id.padEnd(9)} zestawów opcji: ${sets.length}, skończonych partii: ${ended}, najlepszy wynik: ${best}, ${((performance.now() - start) / 1000).toFixed(1)} s`);
 }
 if (errors.length) { console.error('\n' + errors.map(e => '- ' + e).join('\n')); process.exit(1); }

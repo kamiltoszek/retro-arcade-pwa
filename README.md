@@ -10,6 +10,7 @@ Zbiór małych gier retro w jednej kieszonkowej konsolce. Statyczne pliki, zero 
 - **Cegły**: odbijaj piłkę, rozbij mur i łap bonusy. Bomby wysadzają sąsiednie cegły.
 - **Resoraki**: wyścig czterech zabawkowych aut na trzech torach. Dwa pierwsze miejsca dają awans, trzecie i czwarte zabiera szansę. A to gaz, lewo i prawo skręca, osobne przyciski włączają turbo i hamują.
 - **Kopanina**: mecz na orliku z bandami, bez autów. A strzela (dłużej to mocniej), drugi przycisk podaje, a po strzale można podkręcić piłkę. Remis rozstrzyga złoty gol.
+- **Rubież**: kosmiczny handlarz z kredytem na karku. Handluj, przyjmuj zlecenia, zbieraj załogę i broń się w walce z aktywną pauzą. Kolonie rosną od twoich dostaw, a zaniedbane podupadają. Cel: spłacić dług, zbudować ośrodki i pokonać Króla Wraków. Gra zapisuje się w każdym porcie, a zapis można skopiować na inne urządzenie. Plany: [roadmapa](docs/rubiez/roadmapa.md).
 
 ## Uruchomienie
 
