@@ -46,15 +46,15 @@ export default {
     function burst(x, y, c, n = 14) {
       for (let i = 0; i < n; i++) sparks.push({ x, y, vx: rnd(-35, 35), vy: rnd(-35, 35), t: rnd(0.3, 0.7), c });
     }
-    function loseLife() { api.buzz([40, 40, 80]); if (--lives <= 0 && !dead) { dead = true; api.over(); } }
+    function loseLife() { api.buzz('hurt'); if (--lives <= 0 && !dead) { dead = true; api.over(); } }
     function wreck(s) {
       s.gone = true; burst(s.x, s.y, KINDS[s.kind].hull); api.beep(170, 45, 380, 'sawtooth');
-      if (s.kind === 'pirat') add(KINDS.pirat.pts); else loseLife();
+      if (s.kind === 'pirat') { add(KINDS.pirat.pts); api.buzz('hit'); } else loseLife();
     }
     function dock(s) {
       s.gone = true;
       if (s.kind === 'pirat') { burst(s.x, s.y, '#c9354a', 20); api.beep(300, 90, 450, 'square', 0.06); loseLife(); return; }
-      add(KINDS[s.kind].pts); burst(s.x, s.y, '#ffe9a3', 8); api.buzz(15); api.beep(520, 1040, 150, 'triangle', 0.09);
+      add(KINDS[s.kind].pts); burst(s.x, s.y, '#ffe9a3', 8); api.buzz('pick'); api.beep(520, 1040, 150, 'triangle', 0.09);
     }
 
     function update(dt, input) {
@@ -70,7 +70,7 @@ export default {
         ang = clamp(ang + spin * dt, -MAXA, MAXA);
         half = clamp(half + ((input.down ? 1 : 0) - (input.up ? 1 : 0)) * 0.35 * dt, NARROW, WIDE);
       }
-      if (input.action && !wasA && horn >= 1) { horn = 0; halt = 2.5; ring = 0; api.buzz(40); api.beep(130, 110, 700, 'sawtooth', 0.07); }
+      if (input.action && !wasA && horn >= 1) { horn = 0; halt = 2.5; ring = 0; api.buzz('place'); api.beep(130, 110, 700, 'sawtooth', 0.07); }
       wasA = !!input.action;
 
       const k = SEA[o.sea];
@@ -102,7 +102,7 @@ export default {
       for (const s of sparks) { s.x += s.vx * dt; s.y += s.vy * dt; s.t -= dt; }
       sparks = sparks.filter(s => s.t > 0);
       if (!left && !ships.length) {
-        if (!dawn) { add(25 * night); api.beep(440, 1320, 400, 'triangle', 0.08); }
+        if (!dawn) { add(25 * night); api.beep(440, 1320, 400, 'triangle', 0.08); api.buzz('level'); }
         if ((dawn += dt) > 2.4) newNight();
       }
     }

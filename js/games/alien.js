@@ -54,11 +54,11 @@ export default {
       for (let i = 0; i < n; i++) sparks.push({ x: px, y: py, vx: rnd(-50, 50), vy: rnd(-50, 50), t: rnd(0.2, 0.55), c });
     }
     function kill(f) {
-      f.gone = true; burst(f.x, f.y, ART[f.kind].c); api.beep(500, 90, 120, 'sawtooth');
+      f.gone = true; burst(f.x, f.y, ART[f.kind].c); api.buzz('hit'); api.beep(500, 90, 120, 'sawtooth');
       add(f.st === 'carry' ? 40 : f.st === 'dive' ? 25 : 10);
       if (f.st === 'carry') falls.push({ x: f.x, y: f.y + 7, cell: f.cell });
     }
-    function lose(i) { cells[i] = LOST; api.buzz([30, 30, 30]); api.beep(220, 60, 350, 'triangle', 0.09); }
+    function lose(i) { cells[i] = LOST; api.buzz('hurt'); api.beep(220, 60, 350, 'triangle', 0.09); }
 
     function update(dt, input) {
       time += dt; cool -= dt; stun -= dt;
@@ -94,7 +94,7 @@ export default {
           const tx = cellX(f.cell);
           f.y += 44 * heat * dt;
           f.x += clamp(tx + Math.sin(f.t * 4) * Math.max(0, GY - 30 - f.y) * 0.25 - f.x, -80 * dt, 80 * dt);
-          if (f.y >= GY - 8) { f.y = GY - 8; if (Math.abs(f.x - tx) < 3) { f.st = 'carry'; cells[f.cell] = TAKEN; api.beep(300, 600, 200, 'triangle', 0.08); } }
+          if (f.y >= GY - 8) { f.y = GY - 8; if (Math.abs(f.x - tx) < 3) { f.st = 'carry'; cells[f.cell] = TAKEN; api.buzz('warn'); api.beep(300, 600, 200, 'triangle', 0.08); } }
         } else {
           f.y -= 32 * heat * dt;
           if (f.y < -10) { f.gone = true; lose(f.cell); }
@@ -112,12 +112,12 @@ export default {
         g.y += 52 * heat * dt;
         if (g.y > GY + 4) g.gone = true;
         else if (stun < -0.8 && Math.abs(g.x - x) < 9 && Math.abs(g.y - GY + 4) < 8) {
-          g.gone = true; stun = 1.2; burst(x, GY - 6, '#a6e05a'); api.buzz(60); api.beep(160, 60, 250, 'sawtooth');
+          g.gone = true; stun = 1.2; burst(x, GY - 6, '#a6e05a'); api.buzz('hurt'); api.beep(160, 60, 250, 'sawtooth');
         }
       }
       for (const c of falls) {
         c.y += 42 * dt;
-        if (Math.abs(c.x - x) < 13 && c.y > GY - 16) { c.gone = true; cells[c.cell] = LIT; add(50); api.buzz(15); api.beep(520, 1040, 140, 'triangle', 0.09); burst(c.x, GY - 12, '#fff1a8', 8); }
+        if (Math.abs(c.x - x) < 13 && c.y > GY - 16) { c.gone = true; cells[c.cell] = LIT; add(50); api.buzz('pick'); api.beep(520, 1040, 140, 'triangle', 0.09); burst(c.x, GY - 12, '#fff1a8', 8); }
         else if (c.y > GY + 3) { c.gone = true; burst(c.x, GY, '#ffd257'); lose(c.cell); }
       }
       for (const s of sparks) { s.x += s.vx * dt; s.y += s.vy * dt; s.t -= dt; if (s.t <= 0) s.gone = true; }
@@ -129,7 +129,7 @@ export default {
         if (breakT <= 0) {
           breakT = 2; add(10 * cells.filter(c => c === LIT).length);
           const i = cells.indexOf(LOST); if (i >= 0) cells[i] = LIT;      // nagroda za falę: jedno ogniwo wraca
-          api.beep(440, 1320, 350, 'triangle', 0.08);
+          api.beep(440, 1320, 350, 'triangle', 0.08); api.buzz('level');
         } else if ((breakT -= dt) <= 0) spawnWave();
       }
     }

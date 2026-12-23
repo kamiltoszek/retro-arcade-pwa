@@ -1,5 +1,6 @@
 import games from './games/index.js';
 import { beep, setSound, unlock } from './sound.js';
+import { buzz, clickTick, setHaptics, stopHaptics, supported } from './haptics.js';
 
 const $ = id => document.getElementById(id);
 const cv = $('cv'), cx = cv.getContext('2d'), scr = $('scr'), ov = $('ov'), menu = $('menu');
@@ -7,7 +8,6 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* tryb prywatny */ } },
 };
-const buzz = p => { try { navigator.vibrate?.(p); } catch { /* brak wibracji */ } };
 
 let def = null, game = null, opts = {}, state = 'list', score = 0, last = 0, overAt = 0, sel = 0, drag = 0;
 const held = { up: false, down: false, left: false, right: false, action: false, point: null, takeDrag() { const d = drag; drag = 0; return d; } };
@@ -73,12 +73,13 @@ function start() {
   drag = 0; state = 'run'; ov.hidden = true;
 }
 function pause() {
-  if (state === 'run') { state = 'pause'; release(); show('PAUZA', 'dotknij, żeby grać dalej'); }
+  if (state === 'run') { state = 'pause'; release(); stopHaptics(); show('PAUZA', 'dotknij, żeby grać dalej'); }
   else if (state !== 'list') start();
 }
 function over(win) {
-  state = 'over'; overAt = performance.now(); release(); buzz([40, 40, 80]);
+  state = 'over'; overAt = performance.now(); release();
   const all = best(def), k = def.bestKey(opts), rec = score > (all[k] || 0);
+  buzz(win || rec ? 'record' : 'over');
   if (rec) { all[k] = score; store.set(def.id + '.best', all); }
   show(win ? 'WYGRANA!' : 'KONIEC', `wynik: ${score}` + (rec ? ' · nowy rekord!' : ''));
 }
@@ -124,7 +125,7 @@ function dpMove(e) {
   const x = ax > ay * 0.45 ? Math.sign(dx) : 0, y = ay > ax * 0.45 ? Math.sign(dy) : 0;
   held.left = x < 0; held.right = x > 0; held.up = y < 0; held.down = y > 0; showPad(x, y);
   const m = ax > ay ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
-  if (m.join() !== dpMain) { dpMain = m.join(); press(...m); }
+  if (m.join() !== dpMain) { dpMain = m.join(); if (e.pointerType === 'touch') buzz('tap'); press(...m); }
 }
 dp.addEventListener('pointerdown', e => { e.preventDefault(); dpId = e.pointerId; dpMain = ''; dp.setPointerCapture(dpId); dpMove(e); });
 dp.addEventListener('pointermove', e => { if (e.pointerId === dpId) dpMove(e); });
@@ -162,11 +163,14 @@ document.addEventListener('pointermove', e => {
     if (state !== 'run') return;
     const ax = Math.abs(dx), ay = Math.abs(dy), far = Math.max(ax, ay);
     if (far < 14) return;
+    const dir = ax >= ay ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+    if (!held[dir]) buzz('turn');
     held.left = ax >= ay && dx < 0; held.right = ax >= ay && dx > 0; held.up = ay > ax && dy < 0; held.down = ay > ax && dy > 0;
     if (far > 40) { sx += dx * (1 - 40 / far); sy += dy * (1 - 40 / far); }   // środek gałki podąża za palcem
     return;
   }
   if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return;
+  if (state === 'run') buzz('turn');
   if (Math.abs(dx) > Math.abs(dy)) press(Math.sign(dx), 0); else press(0, Math.sign(dy));
   sx = e.clientX; sy = e.clientY;
 });
@@ -219,6 +223,18 @@ document.addEventListener('keyup', e => {
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'run') pause(); });
 addEventListener('blur', release);
+
+// Tyknięcie przy każdym przycisku, od razu przy dotknięciu (na iOS dopiero przy click).
+document.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && e.target.closest('button:enabled')) buzz('tap'); });
+document.addEventListener('click', e => { if (e.target.closest?.('button')) clickTick(); });
+
+let vib = store.get('arcade.haptics', true);
+const syncVib = () => {
+  setHaptics(vib);
+  for (const b of document.querySelectorAll('.vib')) { b.hidden = !supported; b.ariaPressed = vib; b.textContent = 'wibracje: ' + (vib ? 'wł.' : 'wył.'); }
+};
+for (const b of document.querySelectorAll('.vib')) b.onclick = () => { vib = !vib; store.set('arcade.haptics', vib); syncVib(); buzz('pick'); };
+syncVib();
 
 let sound = store.get('arcade.sound', true);
 const syncSound = () => { setSound(sound); $('mute').ariaPressed = sound; };

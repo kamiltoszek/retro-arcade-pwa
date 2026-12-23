@@ -43,7 +43,7 @@ export default {
       }
       snake.unshift(h);
       if (!eat) { snake.pop(); return true; }
-      api.score(++score); flash = 1; api.buzz(15); api.beep(440, 880, 70);
+      api.score(++score); flash = 1; api.buzz('pick'); api.beep(440, 880, 70);
       step = Math.max(SPEEDS[o.speed] * 0.6, step - 1.5);
       placeFood();
       if (!food) { api.over(true); return false; }

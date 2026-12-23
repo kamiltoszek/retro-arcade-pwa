@@ -75,7 +75,7 @@ export default {
     function crash() {
       if (safe > 0 || dead) return;
       const wy = cam + SHIP;
-      burst(x, wy, '#ffd27a', 24); api.buzz([40, 40, 80]); api.beep(180, 40, 400, 'sawtooth');
+      burst(x, wy, '#ffd27a', 24); api.buzz('hurt'); api.beep(180, 40, 400, 'sawtooth');
       if (--lives <= 0) { dead = true; api.over(); return; }
       const r = rowAt(wy);
       things = things.filter(e => e.y > cam + H || e.t === 'lily');
@@ -119,11 +119,11 @@ export default {
           if (e.hp > 1) { e.hp--; api.beep(500, 400, 40); continue; }
           e.gone = true; add(e.t === 'log' ? 20 : e.t === 'mine' ? 40 : 30);
           burst(e.x, e.y, e.t === 'ice' ? '#bfeaf2' : e.t === 'log' ? '#b47b4d' : '#ff6f61');
-          api.beep(260, 70, 130, 'sawtooth');
+          api.beep(260, 70, 130, 'sawtooth'); api.buzz('hit');
           break;
         }
         if (!e.gone && hit(e, x, wy, e.t === 'lily' ? 6 : 3, 6)) {
-          if (e.t === 'lily') { e.gone = true; energy = Math.min(100, energy + 30); add(10); api.buzz(15); api.beep(520, 1040, 140, 'triangle', 0.09); }
+          if (e.t === 'lily') { e.gone = true; energy = Math.min(100, energy + 30); add(10); api.buzz('pick'); api.beep(520, 1040, 140, 'triangle', 0.09); }
           else if (safe > 0) { if (e.t !== 'whirl') e.gone = true; }
           else { crash(); break; }
         }
@@ -144,7 +144,10 @@ export default {
         }
       }
       if (energy <= 0 && !dead) { energy = 0; safe = 0; crash(); }
-      else if (energy < 25 && Math.floor(time * 2) !== Math.floor((time - dt) * 2)) api.beep(330, 300, 60, 'triangle', 0.06);
+      else if (energy < 25 && Math.floor(time * 2) !== Math.floor((time - dt) * 2)) {
+        api.beep(330, 300, 60, 'triangle', 0.06);
+        if (Math.floor(time) !== Math.floor(time - dt)) api.buzz('warn');
+      }
     }
 
     function draw(cx) {

@@ -112,7 +112,7 @@ export default {
         q.t[c] = OPEN;
         burst(c, r, t === GEM ? '#8df0ff' : SOIL[Math.floor(r / 25) % 4][0], t === GEM ? 10 : 4);
         if (t === GEM) {
-          add(15); gems++; api.buzz(12); api.beep(700, 1400, 100, 'triangle', 0.08);
+          add(15); gems++; api.buzz('pick'); api.beep(700, 1400, 100, 'triangle', 0.08);
           if (gems % 5 === 0) props = Math.min(MAXP, props + 1);
         } else if (t === PROP) props = Math.min(MAXP, props + 1);
         else api.beep(130, 80, 40, 'square', 0.02);
@@ -120,7 +120,7 @@ export default {
       mole.back = [mole.c, mole.r]; mole.pc = mole.c; mole.pr = mole.r; mole.c = c; mole.r = r; mole.t = 0;
       if (r > deepest) {
         add(2 * (r - deepest)); deepest = r;
-        if (r % 25 === 0) { props = Math.min(MAXP, props + 1); api.beep(440, 1100, 300, 'triangle', 0.08); }
+        if (r % 25 === 0) { props = Math.min(MAXP, props + 1); api.beep(440, 1100, 300, 'triangle', 0.08); api.buzz('level'); }
       }
       return true;
     }
@@ -128,10 +128,10 @@ export default {
       if (!props || !mole.back) return;
       const [c, r] = mole.back, q = at(r);
       if (!q || r < GROUND || q.t[c] !== OPEN || (c === mole.c && r === mole.r)) return;
-      q.t[c] = PROP; q.w[c] = q.l[c] = 0; props--; api.buzz(20); api.beep(240, 180, 90, 'square', 0.05);
+      q.t[c] = PROP; q.w[c] = q.l[c] = 0; props--; api.buzz('place'); api.beep(240, 180, 90, 'square', 0.05);
     }
     function crash() {
-      burst(mole.c, mole.r, '#ffb0a8', 20); api.buzz([40, 40, 80]); api.beep(200, 45, 400, 'sawtooth');
+      burst(mole.c, mole.r, '#ffb0a8', 20); api.buzz('hurt'); api.beep(200, 45, 400, 'sawtooth');
       if (--lives <= 0) { dead = true; api.over(); return; }
       for (let r = mole.r - 3; r <= mole.r + 3; r++) for (let c = mole.c - 3; c <= mole.c + 3; c++) {
         const q = at(r); if (!q || c < 0 || c >= COLS) continue;
@@ -168,7 +168,7 @@ export default {
       if (q.l[mole.c] && safe <= 0) { crash(); return; }
       const under = q.w[mole.c] > 4, was = air;
       air = clamp(air + (under ? -dt / 7 : dt / 1.5), 0, 1);
-      if (under && air < 0.4 && Math.floor(was * 12) !== Math.floor(air * 12)) api.beep(520, 380, 70, 'triangle', 0.07);
+      if (under && air < 0.4 && Math.floor(was * 12) !== Math.floor(air * 12)) { api.beep(520, 380, 70, 'triangle', 0.07); api.buzz('warn'); }
       if (air <= 0) crash();
     }
     const blocked = d => {
