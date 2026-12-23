@@ -64,7 +64,7 @@ export default {
       time += dt; cool -= dt; stun -= dt;
       const k = PACE[o.pace], heat = k * (1 + (wave - 1) * 0.08);
       const slow = stun > 0 ? 0.4 : 1;
-      x += ((input.right ? 1 : 0) - (input.left ? 1 : 0)) * 105 * slow * dt;
+      x += input.x * 105 * slow * dt;
       x += clamp(input.takeDrag() * W, -200 * dt, 200 * dt) * slow;
       x = clamp(x, 8, W - 8);
       if (input.action && cool <= 0 && stun <= 0) { cool = 0.3; shots.push({ x, y: GY - 14 }); api.beep(1100, 420, 60, 'square', 0.025); }

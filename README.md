@@ -16,7 +16,7 @@ i otwórz http://localhost:8000 (moduły JS nie działają z `file://`).
 
 ## Sterowanie
 
-Krzyżak i przycisk A albo palec na ekranie. Klawiatura: strzałki/WASD, spacja (akcja), P (pauza), M (dźwięk), Esc (pauza, potem menu).
+Joystick (albo krzyżak, do wyboru w menu) i przycisk A, albo palec na ekranie. Klawiatura: strzałki/WASD, spacja (akcja), P (pauza), M (dźwięk), Esc (pauza, potem menu).
 
 Wibracje włącza się i wyłącza w menu oraz na ekranie startu i pauzy. Pełne wibracje działają na Androidzie. Safari na iPhonie nie udostępnia ich stronom, więc tam możliwe jest najwyżej stuknięcie przy przyciskach.
 
@@ -24,7 +24,7 @@ Wibracje włącza się i wyłącza w menu oraz na ekranie startu i pauzy. Pełne
 
 Ekran ma zawsze proporcje 4:5, więc konsolka wygląda tak samo w każdej grze.
 
-1. Dodaj `js/games/<nazwa>.js` z polami jak w `snake.js` i funkcją `create(api)`, która zwraca `reset`, `update(dt, input)`, `draw(cx, W)` oraz opcjonalnie `press(x, y)` i `optionChanged`.
+1. Dodaj `js/games/<nazwa>.js` z polami jak w `snake.js` i funkcją `create(api)`, która zwraca `reset`, `update(dt, input)` (`input.x`/`input.y` to wychylenie od -1 do 1, `input.left` itd. to jeden z czterech kierunków), `draw(cx, W)` oraz opcjonalnie `press(x, y)` i `optionChanged`.
 2. Dopisz ją w `js/games/index.js` i w `ASSETS` w `sw.js`.
 
 ## Publikacja

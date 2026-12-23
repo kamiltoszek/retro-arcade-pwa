@@ -87,11 +87,11 @@ export default {
     function update(dt, input) {
       time += dt; cool -= dt; safe -= dt;
       const k = TEMPO[o.tempo], wy = cam + SHIP;
-      const want = input.up ? 82 : input.down ? 28 : 45;
+      const want = 45 - input.y * (input.y < 0 ? 37 : 17);
       speed = toward(speed, want, 110 * dt);
       const adv = speed * k * dt;
       cam += adv; dist += adv; add(adv / 20);
-      x += ((input.right ? 1 : 0) - (input.left ? 1 : 0)) * 95 * dt;
+      x += input.x * 95 * dt;
       x += clamp(input.takeDrag() * W, -170 * dt, 170 * dt);
       energy -= (3.4 + section * 0.15) * dt;
       extend();

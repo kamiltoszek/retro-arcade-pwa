@@ -65,10 +65,10 @@ export default {
         half = toward(half, clamp(WIDE - (Math.hypot(dx, dy) - 45) / 95 * (WIDE - NARROW), NARROW, WIDE), 0.5 * dt);
         spin = 0;
       } else {
-        const d = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+        const d = input.x;
         spin = d ? toward(spin, d * 1.5, 6 * dt) : 0;
         ang = clamp(ang + spin * dt, -MAXA, MAXA);
-        half = clamp(half + ((input.down ? 1 : 0) - (input.up ? 1 : 0)) * 0.35 * dt, NARROW, WIDE);
+        half = clamp(half + input.y * 0.35 * dt, NARROW, WIDE);
       }
       if (input.action && !wasA && horn >= 1) { horn = 0; halt = 2.5; ring = 0; api.buzz('place'); api.beep(130, 110, 700, 'sawtooth', 0.07); }
       wasA = !!input.action;

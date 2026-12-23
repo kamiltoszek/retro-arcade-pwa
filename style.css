@@ -45,8 +45,12 @@ h1{margin:0;font-size:clamp(26px,9vw,40px);line-height:1.05;font-weight:400}
 .dp .u{left:49px;top:0;border-radius:8px 8px 2px 2px}.dp .d{left:49px;bottom:0;border-radius:2px 2px 8px 8px}
 .dp .l{left:0;top:49px;border-radius:8px 2px 2px 8px}.dp .r{right:0;top:49px;border-radius:2px 8px 8px 2px}
 .dp::after{content:"";position:absolute;left:49px;top:49px;width:52px;height:52px;background:#16181b}
+.joy{position:relative;width:100%;height:150px;touch-action:none;cursor:grab}
+.joy .base{position:absolute;right:6px;top:6px;width:138px;height:138px;border-radius:50%;background:radial-gradient(circle,#0d0e10 0 30%,#16181b 31% 100%);box-shadow:inset 0 3px 8px #000,0 1px 0 #ffffff1a;display:grid;place-items:center}
+.joy .knob{width:70px;height:70px;border-radius:50%;background:radial-gradient(circle at 38% 30%,#6a7079,#3d424a 55%,#24272c);box-shadow:0 5px 8px #000a,inset 0 0 0 5px #0002}
+.joy.on .knob{background:radial-gradient(circle at 38% 30%,#7d848e,#4a5059 55%,#2b2f35)}
 .ab{display:flex;flex-direction:column;align-items:center;gap:8px;color:#b4b9c0;font-size:11px;width:84px}
 .ab button{width:78px;height:78px;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,#f06a5f,var(--acc) 60%,#a92d24);box-shadow:0 4px 0 #6d1c16,0 6px 12px #0006;color:#fff;font-size:18px;touch-action:none}
 .ab button:active{transform:translateY(3px);box-shadow:0 1px 0 #6d1c16}
-@media(max-height:640px){.dev{gap:6px;padding:8px 14px 10px}.scr{width:min(100%,calc((100dvh - 236px)*var(--ratio)))}.dp{width:126px;height:126px}.dp i,.dp::after{width:44px;height:44px}.dp .u,.dp .d,.dp::after{left:41px}.dp .l,.dp .r,.dp::after{top:41px}.ab button{width:62px;height:62px}}
+@media(max-height:640px){.dev{gap:6px;padding:8px 14px 10px}.scr{width:min(100%,calc((100dvh - 236px)*var(--ratio)))}.joy{height:126px}.joy .base{width:118px;height:118px;top:4px}.joy .knob{width:60px;height:60px}.dp{width:126px;height:126px}.dp i,.dp::after{width:44px;height:44px}.dp .u,.dp .d,.dp::after{left:41px}.dp .l,.dp .r,.dp::after{top:41px}.ab button{width:62px;height:62px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
