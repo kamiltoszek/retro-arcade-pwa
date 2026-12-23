@@ -68,8 +68,10 @@ export default {
         const crowd = men.some(q => q.t !== m.t && far(q, p) < 14) ? 0.4 : 0, s = cos * 1.6 - d / 220 - crowd;
         if (s > top) { top = s; best = p; }
       }
-      if (!best) { kick(m, m.fx, m.fy, 130); return; }
-      const d = far(m, best); kick(m, best.x - m.x, best.y + (m.t ? 8 : -8) - m.y, 90 + d * 0.65, d > 90 ? 45 : 0);
+      if (!best) { kick(m, m.fx, m.fy, 190); return; }
+      // Podanie dolatuje z zapasem prędkości mimo tarcia, ale poniżej 190, żeby kolega je przyjął.
+      const d = far(m, best), v = 110 + d * (d > 90 ? 0.9 : 1.1);
+      kick(m, best.x - m.x, best.y + (m.t ? 8 : -8) - m.y, v, d > 90 ? 45 : 0);
       if (m.t === 0) me = best;
     }
     function shoot(m, power, side) {
