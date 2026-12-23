@@ -25,11 +25,7 @@ Wibracje włącza się i wyłącza w menu oraz na ekranie startu i pauzy. Dział
 
 ## Nowa gra
 
-Ekran ma zawsze proporcje 4:5, więc konsolka wygląda tak samo w każdej grze.
-
-1. Dodaj `js/games/<nazwa>.js` z polami jak w `snake.js` i funkcją `create(api)`, która zwraca `reset`, `update(dt, input)` (`input.x`/`input.y` to wychylenie od -1 do 1, `input.left` itd. to jeden z czterech kierunków), `draw(cx, W)` oraz opcjonalnie `press(x, y)` i `optionChanged`.
-   Pole `dirs: 'x'` zostawia tylko lewo/prawo, `more: ['turbo', 'hamuj']` dodaje przyciski (`input.b`, `input.c`), a `action: null` usuwa przycisk A.
-2. Dopisz ją w `js/games/index.js` i w `ASSETS` w `sw.js`.
+Architektura, kontrakt gry, lista kroków i sposób testowania są w [AGENTS.md](AGENTS.md).
 
 ## Publikacja
 
