@@ -13,8 +13,10 @@ Interfejs, komentarze i commity są po polsku, z pełnymi znakami diakrytycznymi
 | `js/sound.js`, `js/haptics.js` | Dźwięki i nazwane wibracje; gra dostaje je przez `api` |
 | `js/px.js` | `digits()`: cyfry 3×5 rysowane na canvasie |
 | `js/games/rubiez/` | Moduły Rubieży: dane, zasady, walka, zdarzenia, ekrany. Plany faz: `docs/rubiez/` |
+| `js/games/kregi/` | Moduły Kręgów: dane, bitwa (`pole.js`), kampania (`gmina.js`), rysunki, ekrany. Tekst i przyciski biorą z `rubiez/ui.js` |
 | `tools/smoke.mjs` | Test wszystkich gier bez przeglądarki |
 | `tools/rubiez.mjs` | Test zasad Rubieży; uruchamiaj po każdej zmianie w tej grze |
+| `tools/kregi.mjs` | Test zasad Kręgów i całych kampanii przez przyciski; uruchamiaj po każdej zmianie w tej grze i w `rubiez/ui.js` |
 | `sw.js` | Service worker: najpierw cache, wersja w `CACHE`, lista plików w `ASSETS` |
 
 Stany powłoki: `list` → `ready` → `run` ⇄ `pause` → `over`. `update` działa tylko w `run`, a `draw` zawsze, także przed startem i po końcu gry.
@@ -58,7 +60,7 @@ Moduł eksportuje domyślnie obiekt:
 - **Własne projekty.** Gra może nawiązywać do klasyka gatunku, ale ma własną nazwę, grafikę, poziomy i pomysł.
 - **Ta sama konsolka wszędzie.** Obudowa i ekran nie zmieniają rozmiaru między grami i menu.
 - **Bez wstrząsów i błysków ekranu.** Zdarzenia sygnalizuj cząstkami, dźwiękiem i wibracją.
-- **Gra ma stawiać wyzwanie i być sprawiedliwa.** Coś musi naciskać na gracza (fala, czas, rywale), a układ losowy zawsze musi dać się przejść. Bezczynny gracz ma przegrać, i to z wynikiem dużo niższym niż grający. Wyjątki: Cegły czekają na wypuszczenie piłki, Snake bez ścian może krążyć bez końca, a w Rubieży czas płynie tylko w podróży.
+- **Gra ma stawiać wyzwanie i być sprawiedliwa.** Coś musi naciskać na gracza (fala, czas, rywale), a układ losowy zawsze musi dać się przejść. Bezczynny gracz ma przegrać, i to z wynikiem dużo niższym niż grający. Wyjątki: Cegły czekają na wypuszczenie piłki, Snake bez ścian może krążyć bez końca, w Rubieży czas płynie tylko w podróży, a Kręgi są turowe (przegrywa ten, kto tylko kończy tury).
 - **Sterowanie pod kciuki.** Dobierz `dirs` i `more` do gry. Nie chowaj ważnych akcji pod długością naciśnięcia ani pod przypadkowym wychyleniem gałki.
 - **Instrukcja jest obowiązkowa**, a jej obrazki mają wyglądać jak w grze.
 

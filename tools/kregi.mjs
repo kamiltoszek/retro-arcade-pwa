@@ -1,0 +1,99 @@
+// Testy zasad Kręgów: node tools/kregi.mjs (Node 22+). Losowanie jest powtarzalne.
+import assert from 'node:assert/strict';
+let seed = 1;
+Math.random = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const p = await import('../js/games/kregi/pole.js'), g = await import('../js/games/kregi/gmina.js'), D = await import('../js/games/kregi/dane.js');
+const { default: def } = await import('../js/games/kregi.js');
+const { W, H, TILE, KINDS } = D;
+
+let bad = 0, n = 0;
+function test(name, fn) { seed = 1; n++; try { fn(); console.log('ok   ' + name); } catch (e) { bad++; console.log(`BŁĄD ${name}\n     ${e.stack.split('\n').slice(0, 10).join('\n     ')}`); } }
+const finite = (o, path = 'S') => { for (const [k, v] of Object.entries(o)) if (typeof v === 'number') assert(Number.isFinite(v), `${path}.${k} = ${v}`); else if (v && typeof v === 'object') finite(v, `${path}.${k}`); };
+const men = ['str', 'zwi', 'mys', 'san'].map((cls, i) => ({ id: i, n: 'x' + i, cls, rank: 0 }));
+// Puste pole z podanymi przeszkodami i jednostkami.
+function arena(list = ['cho']) { const B = p.newBattle('krag', men, list); B.t.fill('.'); B.units.forEach((u, i) => { u.x = u.me ? i : 9; u.y = u.me ? 19 : i - 4; }); return B; }
+const put = (B, x, y, c) => { B.t[p.ix(x, y)] = c; };
+const drain = B => { for (let i = 0; i < 5000 && p.step(B); i++); };
+// Prosty gracz: ta sama głowa, co u obcych, plus zadanie.
+function battle(B, cap = 80) {
+  for (let i = 0; !B.end && B.round < cap; i++) {
+    assert(i < 20000, 'bitwa stoi w miejscu'); if (p.step(B) || !p.idle(B)) continue;
+    const u = p.mine(B).find(u => u.acts > 0); if (!u) continue;
+    if (p.use(B, u)) p.doUse(B, u); else p.think(B, u);
+  }
+  return B;
+}
+
+test('teren: każde wolne pole jest dostępne, ludzie i siewnik też', () => {
+  for (let i = 0; i < 400; i++) {
+    const kind = Object.keys(KINDS)[i % 4], B = p.newBattle(kind, men, ['cho', 'kos', 'sta', 'pur', 'cho', kind === 'mat' ? 'sie' : 'cho']), r = p.reach(B, { x: 4, y: 19 }, 400, true);
+    const free = B.t.filter((c, j) => !TILE[c].cover && !B.folk.some(f => p.ix(f.x, f.y) === j)).length; assert.equal(r.size, free, kind);
+    for (const f of [...B.folk, ...(kind === 'siew' ? [B.c] : [])]) assert([...r.keys()].some(j => Math.max(Math.abs(j % W - f.x), Math.abs((j / W | 0) - f.y)) === 1), 'cel bez dojścia');
+    assert.equal(new Set(B.units.map(u => p.ix(u.x, u.y))).size, B.units.length); for (const u of B.units) assert(r.has(p.ix(u.x, u.y)));
+    assert(!p.foes(B).some(f => p.mine(B).some(m => p.sees(B, f, m))), 'obcy widzi oddział już na starcie');
+  }
+});
+test('ludzie w polu: zawsze mieści się czworo, także na ciasnym terenie', () => { for (let i = 0; i < 4000; i++) assert.equal(p.newBattle('lud', men, ['cho']).folk.length, 4); });
+test('widoczność: symetryczna linia, ściana zasłania, zboże ukrywa do trzech pól', () => {
+  for (let i = 0; i < 60; i++) { const B = p.makeField('krag'); for (let j = 0; j < 60; j++) { const a = { x: p.int(0, 9), y: p.int(0, 19) }, b = { x: p.int(0, 9), y: p.int(0, 19) }; assert.equal(p.line(B, a, b), p.line(B, b, a)); } }
+  const B = arena(), u = p.mine(B)[0], f = p.foes(B)[0]; u.x = 5; u.y = 10; f.x = 5; f.y = 5; assert(p.sees(B, u, f));
+  for (let x = 0; x < W; x++) put(B, x, 7, 'm'); assert(!p.sees(B, u, f)); B.t.fill('.');
+  put(B, 5, 5, 'w'); assert(!p.sees(B, u, f)); f.shown = true; assert(p.sees(B, u, f)); f.shown = false; u.y = 8; assert(p.sees(B, u, f));
+});
+test('osłona działa tylko od strony strzelca', () => {
+  const B = arena(), u = p.mine(B)[0], f = p.foes(B)[0]; f.on = true; f.x = 5; f.y = 5; u.x = 5; u.y = 10; const open = p.chance(B, u, f);
+  put(B, 5, 6, 'p'); assert.equal(p.cover(B, f, u), 1); assert(p.chance(B, u, f) < open); put(B, 5, 6, 'b'); assert.equal(p.cover(B, f, u), 2); u.y = 0; assert.equal(p.cover(B, f, u), 0);
+});
+test('ruch: jedna akcja do zasięgu, dwie dalej, a droga omija przeszkody', () => {
+  const B = arena(), u = p.mine(B)[0]; p.foes(B)[0].y = 0; u.x = 5; u.y = 18; assert(p.go(B, u, p.ix(5, 14))); drain(B); assert.deepEqual([u.x, u.y, u.acts], [5, 14, 1]);
+  u.acts = 2; assert(p.go(B, u, p.ix(5, 9))); drain(B); assert.deepEqual([u.y, B.side === 'my' ? u.acts : 0], [9, 0]);
+  for (let x = 0; x < W; x++) put(B, x, 7, 'k'); assert(!p.reach(B, u, 40).has(p.ix(5, 6)));
+});
+test('czuwanie strzela raz, gdy obcy się ruszy', () => {
+  const B = arena(), u = p.mine(B)[0], f = p.foes(B)[0]; f.on = true; f.hp = f.max = 99; f.x = 5; f.y = 6; u.x = 5; u.y = 12; p.watch(B, u);
+  B.q.push({ k: 'go', u: f.id, path: [[5, 7], [5, 8]], free: true }); let shots = 0; for (let i = 0; i < 9; i++) if (p.step(B)?.react) shots++; assert.equal(shots, 1); assert(!u.watch);
+});
+test('zauważona grupa rozbiega się, ale w tej turze nie strzela', () => {
+  for (let i = 0; i < 100; i++) { const B = arena(['cho', 'sta', 'cho']); B.side = 'oni'; for (const f of p.foes(B)) { f.acts = 2; f.pod = 0; } p.foes(B).forEach((f, j) => { f.x = 3 + j; f.y = 12; }); p.alert(B, 0); drainShots(B); }
+  function drainShots(B) { while (B.q.length) { const fx = p.step(B); assert(!(fx?.k === 'shot' && !fx.me)); } assert(p.foes(B).every(f => f.on && f.acts === 0)); }
+});
+test('ogień gaśnie i zostawia ściernisko', () => { const B = arena(); for (let x = 0; x < 6; x++) for (let y = 4; y < 9; y++) put(B, x, y, 'w'); p.foes(B)[0].hp = 99; B.fire[p.ix(3, 6)] = 2; for (let i = 0; i < 40 && !B.end; i++) { p.endTurn(B); drain(B); } assert(!B.fire.some(Boolean)); assert.equal(B.t[p.ix(3, 6)], ','); });
+test('bitwy: kończą się na każdym zadaniu i poziomie, stan jest czystym JSON', () => {
+  for (let i = 0; i < 120; i++) { const S = g.newGame(i % 3); S.night = 1 + i % 12; const kind = Object.keys(KINDS)[i % 4]; g.start(S, { v: 0, kind, foes: g.horde(S, kind) }); battle(S.b); assert(S.b.end, `${kind}: brak końca po ${S.b.round} turach`); finite(S.b); assert.deepEqual(JSON.parse(JSON.stringify(S.b)), S.b); g.settle(S); finite(S); }
+});
+test('bierność przegrywa: sama gmina i sam oddział', () => {
+  for (let i = 0; i < 40; i++) { const S = g.newGame(i % 3); let k = 0; while (!S.over && k++ < 40) g.settle(S); assert.equal(S.over, 'lost'); assert.equal(S.pts, 0); }
+  let won = 0; for (let i = 0; i < 60; i++) { const S = g.newGame(1); g.start(S, S.sig[0]); const B = S.b; for (let j = 0; j < 60 && !B.end; j++) { p.endTurn(B); drain(B); } assert(B.end, 'bierna bitwa trwa bez końca'); won += B.end === 'won'; } assert.equal(won, 0);
+});
+test('kampania: raport, odwrót, werbunek i warsztat pilnują zasad', () => {
+  const S = g.newGame(1); g.start(S, S.sig[0]); g.retreat(S); const m = S.men.length; g.settle(S); assert.equal(S.men.length, m); assert.equal(S.rep.won, false);
+  S.money = 0; assert(!g.hire(S, 'str')); assert(!g.buy(S, 'kam')); S.money = 999; S.kl = 9; assert(g.buy(S, 'kam')); assert(!g.buy(S, 'kam')); while (g.hire(S, 'san')); assert.equal(S.men.length, D.ROSTER); assert(g.squad(S).length <= D.SQUAD);
+});
+
+/* ---------- całe partie przez prawdziwe sterowanie ---------- */
+const fake = () => new Proxy({ measureText: t => ({ width: String(t).length * 7 }) }, { get: (o, k) => k in o ? o[k] : (...a) => { if (a.some(v => v === undefined || (typeof v === 'number' && !Number.isFinite(v)))) throw Error(`${String(k)}(${a})`); }, set: (o, k, v) => { assert(v !== undefined && !/NaN|undefined/.test(v), `${String(k)} = ${v}`); o[k] = v; return true; } });
+function session(lvl, how) {
+  let over = 0, score = 0, save = null, res; const cx = fake(), game = def.create({ options: { lvl }, beep() {}, buzz() {}, score: v => { score = v; }, over: w => { over++; res = !!w; }, save: v => { save = JSON.stringify(v); }, load: () => JSON.parse(save) });
+  const inp = { x: 0, y: 0, up: false, down: false, left: false, right: false, action: false, b: false, c: false, point: null }, tick = () => game.update(0.05, inp);
+  const tap = (x, y) => { inp.point = { x: x / 320, y: y / 400 }; tick(); inp.point = null; tick(); }, A = game.peek();
+  const hit = k => { const b = game.buttons().find(b => b.k === k && !b.off); if (!b) return false; tap(b.x + b.w / 2, b.y + b.h / 2); return true; };
+  const field = i => { const y = i / W | 0; A.look(y); while (A.goal !== null) tick(); tap((i % W) * 32 + 16, y * 32 - A.cam + 24 + 16); };
+  game.reset(); tick(); let steps = 0, fights = 0;
+  while (!over && steps++ < 40000) {
+    if (steps % 7 === 0) game.draw(cx, 320); if (steps % 900 === 0) { save = JSON.stringify(A.S); assert(game.resume()); }
+    const S = A.S, B = S.b;
+    if (A.scr === 'bitwa') {
+      if (!p.idle(B) || A.fx || A.stale) { tick(); continue; }
+      const u = A.me(); if (!u) { tick(); continue; }
+      if (hit('uzyj')) continue;
+      if (hit('strzal')) { assert.equal(A.mode, 'cel'); if (how === 'pad') { game.press(1, 0); inp.action = true; tick(); inp.action = false; tick(); } else hit('ogien'); assert(A.fx || !p.idle(A.S.b) || A.scr !== 'bitwa' || u.acts < 2, 'strzał nie wyszedł'); continue; }
+      const q = { ...B, q: [] }; let to = null; if (u.acts) { const old = structuredClone(u); p.think(q, u); const o = q.q.find(o => o.k === 'go'); if (o) to = p.ix(...o.path.at(-1)); Object.assign(u, old); }
+      if (to !== null && A.reach.get(to)?.c) { const x = u.x, y = u.y, a = u.acts; field(to); assert.equal(A.dest, to, 'pierwsze dotknięcie ma tylko pokazać drogę'); assert.deepEqual([u.x, u.y, u.acts], [x, y, a]); field(to); continue; }
+      if (hit('czuwaj')) continue; hit('tura'); hit('tura');
+    } else if (A.scr === 'baza') { if (S.sig.length && g.squad(S).length) { fights++; hit(g.ready(S) ? 'mat' : 's0'); assert.equal(A.scr, 'odprawa'); hit('start'); assert.equal(A.scr, 'bitwa'); } else { hit('czekaj'); hit('czekaj'); } } else if (A.scr === 'raport') hit('dalej'); else tick();
+  }
+  assert.equal(over, 1, `partia bez końca: ${A.scr}, noc ${A.S.night}`); game.draw(cx, 320); assert(Number.isFinite(score)); return { res, fights, score };
+}
+test('sterowanie: całe kampanie dotykiem i krzyżakiem, z zapisem w trakcie', () => { for (let i = 0; i < 6; i++) { const r = session(i % 3, i % 2 ? 'pad' : 'dotyk'); console.log(`     poziom ${i % 3}: ${r.res ? 'wygrana' : 'przegrana'}, bitew ${r.fights}, wynik ${r.score}`); } });
+
+console.log(bad ? `\nBłędów: ${bad} z ${n}` : `\nWszystkie testy (${n}) przeszły.`); process.exit(bad ? 1 : 0);
