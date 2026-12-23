@@ -1,0 +1,201 @@
+import games from './games/index.js';
+import { beep, setSound, unlock } from './sound.js';
+
+const $ = id => document.getElementById(id);
+const cv = $('cv'), cx = cv.getContext('2d'), scr = $('scr'), ov = $('ov'), menu = $('menu');
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* tryb prywatny */ } },
+};
+const buzz = p => { try { navigator.vibrate?.(p); } catch { /* brak wibracji */ } };
+
+let def = null, game = null, opts = {}, state = 'list', score = 0, last = 0, overAt = 0, sel = 0, drag = 0;
+const held = { up: false, down: false, left: false, right: false, action: false, takeDrag() { const d = drag; drag = 0; return d; } };
+const best = d => store.get(d.id + '.best', {});
+const loadOpts = d => Object.fromEntries(d.options.map(o => [o.key, store.get(d.id + '.' + o.key, o.def)]));
+const release = () => { for (const k of ['up', 'down', 'left', 'right', 'action']) held[k] = false; drag = 0; showPad(0, 0); };
+
+/* ---------- menu ---------- */
+function renderList() {
+  $('list').replaceChildren(...games.map((g, i) => {
+    const b = document.createElement('button'), c = document.createElement('canvas'), t = document.createElement('span'), s = document.createElement('small'), r = document.createElement('em');
+    b.className = i === sel ? 'sel' : '';
+    c.width = c.height = 12;
+    const p = c.getContext('2d'); p.fillStyle = i === sel ? '#c4cf9a' : '#27331c';
+    g.icon.forEach((row, y) => [...row].forEach((ch, x) => ch === '#' && p.fillRect(x, y, 1, 1)));
+    s.textContent = g.tagline; t.append(g.title, s);
+    r.textContent = best(g)[g.bestKey(loadOpts(g))] || 0; r.ariaLabel = 'rekord ' + r.textContent;
+    b.append(c, t, r); b.onclick = () => { location.hash = g.id; };
+    return b;
+  }));
+  $('list').children[sel]?.scrollIntoView({ block: 'nearest' });
+}
+function route() {
+  const d = games.find(g => '#' + g.id === location.hash) ?? null;
+  release(); def = d; game = null;
+  menu.hidden = !!d; ov.hidden = !d;
+  $('scores').hidden = $('home').hidden = $('pause').hidden = !d;
+  scr.style.setProperty('--ratio', d?.ratio ?? 1);
+  cv.classList.toggle('pixel', !!d?.pixel);
+  if (!d) { state = 'list'; $('actL').textContent = 'wybierz'; document.title = 'Retro Arcade'; renderList(); return; }
+  sel = games.indexOf(d); document.title = d.title + ' · Retro Arcade';
+  opts = loadOpts(d);
+  $('actL').textContent = d.action ?? 'pauza';
+  game = d.create({ options: opts, beep, buzz, over, score(n) { score = n; $('sc').textContent = n; } });
+  game.reset(); score = 0; $('sc').textContent = 0; state = 'ready'; size();
+  show(d.title, d.help);
+}
+
+/* ---------- przebieg gry ---------- */
+function show(t, p) {
+  $('ovT').textContent = t; $('ovP').textContent = p;
+  $('go').textContent = state === 'pause' ? 'dalej' : 'graj';
+  $('opts').replaceChildren(...def.options.filter(o => state !== 'pause' || o.live).map(o => {
+    const g = document.createElement('div'); g.className = 'opts'; g.role = 'group'; g.ariaLabel = o.label;
+    for (const [v, label] of o.values) {
+      const b = document.createElement('button'); b.textContent = label; b.ariaPressed = opts[o.key] === v;
+      b.onclick = () => {
+        const old = opts[o.key]; opts[o.key] = v; store.set(def.id + '.' + o.key, v);
+        for (const s of g.children) s.ariaPressed = s === b;
+        game.optionChanged?.(o.key, old); showBest();
+      };
+      g.append(b);
+    }
+    return g;
+  }));
+  showBest(); ov.hidden = false;
+}
+const showBest = () => { $('hi').textContent = best(def)[def.bestKey(opts)] || 0; };
+function start() {
+  if (state === 'over' && performance.now() - overAt < 500) return;   // ochrona przed przypadkowym restartem
+  if (state !== 'pause') { game.reset(); score = 0; $('sc').textContent = 0; }
+  drag = 0; state = 'run'; ov.hidden = true;
+}
+function pause() {
+  if (state === 'run') { state = 'pause'; release(); show('PAUZA', 'dotknij, żeby grać dalej'); }
+  else if (state !== 'list') start();
+}
+function over(win) {
+  state = 'over'; overAt = performance.now(); release(); buzz([40, 40, 80]);
+  const all = best(def), k = def.bestKey(opts), rec = score > (all[k] || 0);
+  if (rec) { all[k] = score; store.set(def.id + '.best', all); }
+  show(win ? 'WYGRANA!' : 'KONIEC', `wynik: ${score}` + (rec ? ' · nowy rekord!' : ''));
+}
+let W = 0, dpr = 1;
+function size() {
+  W = scr.clientWidth; dpr = Math.min(devicePixelRatio || 1, 3);
+  const [w, h] = def?.pixel ?? [Math.round(W * dpr), Math.round(scr.clientHeight * dpr)];
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+}
+new ResizeObserver(size).observe(scr);
+function loop(t) {
+  const dt = Math.min((t - last) / 1000, 0.05); last = t;
+  if (state === 'run') game.update(dt, held);
+  if (game) {
+    if (def.pixel) cx.setTransform(1, 0, 0, 1, 0, 0); else cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    game.draw(cx, W);
+  }
+  requestAnimationFrame(loop);
+}
+
+/* ---------- sterowanie ---------- */
+function press(x, y) {
+  if (state === 'list') {
+    if (y) { sel = (sel + y + games.length) % games.length; beep(300, 360, 30); renderList(); }
+    return;
+  }
+  if (state === 'pause') start();
+  if (state === 'run') game.press?.(x, y);
+}
+function action() {
+  if (state === 'list') location.hash = games[sel].id;
+  else if (state !== 'run') start();
+  else if (!def.action) pause();
+}
+function showPad(x, y) {
+  for (const [c, on] of [['l', x < 0], ['r', x > 0], ['u', y < 0], ['d', y > 0]]) $('dp').querySelector('.' + c).classList.toggle('on', on);
+}
+const dp = $('dp'); let dpId = null, dpMain = '';
+function dpMove(e) {
+  const b = dp.getBoundingClientRect(), dx = e.clientX - b.left - b.width / 2, dy = e.clientY - b.top - b.height / 2;
+  const ax = Math.abs(dx), ay = Math.abs(dy);
+  if (Math.max(ax, ay) < 12) return;
+  const x = ax > ay * 0.45 ? Math.sign(dx) : 0, y = ay > ax * 0.45 ? Math.sign(dy) : 0;
+  held.left = x < 0; held.right = x > 0; held.up = y < 0; held.down = y > 0; showPad(x, y);
+  const m = ax > ay ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
+  if (m.join() !== dpMain) { dpMain = m.join(); press(...m); }
+}
+dp.addEventListener('pointerdown', e => { e.preventDefault(); dpId = e.pointerId; dpMain = ''; dp.setPointerCapture(dpId); dpMove(e); });
+dp.addEventListener('pointermove', e => { if (e.pointerId === dpId) dpMove(e); });
+dp.addEventListener('lostpointercapture', () => { dpId = null; held.left = held.right = held.up = held.down = false; showPad(0, 0); });
+
+const act = $('act');
+act.addEventListener('pointerdown', e => { act.setPointerCapture(e.pointerId); if (state === 'run' && def.action) held.action = true; });
+act.addEventListener('lostpointercapture', () => { held.action = false; });
+let fired = false;                                   // click po przytrzymaniu strzału nie może restartować gry
+act.addEventListener('pointerdown', () => { fired = state === 'run' && !!def?.action; });
+act.addEventListener('click', () => { if (!fired) action(); fired = false; });
+
+// Palec na ekranie: gesty (swipe) albo ciągnięcie z automatycznym ogniem (drag).
+let tid = null, sx = 0, sy = 0;
+document.addEventListener('pointerdown', e => {
+  unlock();
+  if (tid !== null || e.target.closest('button,.dp,.menu')) return;
+  tid = e.pointerId; sx = e.clientX; sy = e.clientY;
+  if (state === 'run' && def.touch === 'drag') held.action = true;
+});
+document.addEventListener('pointermove', e => {
+  if (e.pointerId !== tid || !def) return;
+  const dx = e.clientX - sx, dy = e.clientY - sy;
+  if (def.touch === 'drag') {
+    if (state !== 'run') return;
+    drag += dx * 1.2 / W; sx = e.clientX;
+    held.up = dy < -30; held.down = dy > 30;
+    return;
+  }
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return;
+  if (Math.abs(dx) > Math.abs(dy)) press(Math.sign(dx), 0); else press(0, Math.sign(dy));
+  sx = e.clientX; sy = e.clientY;
+});
+for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, e => {
+  if (e.pointerId !== tid) return;
+  tid = null; if (def?.touch === 'drag') held.action = held.up = held.down = false;
+});
+document.addEventListener('touchmove', e => { if (!e.target.closest('.menu,.ov')) e.preventDefault(); }, { passive: false });
+ov.addEventListener('click', e => { if (state === 'pause' && !e.target.closest('button')) start(); });
+$('go').onclick = start;
+$('pause').onclick = pause;
+$('home').onclick = () => { location.hash = ''; };
+
+const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right' };
+const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  unlock();
+  const k = KEYS[e.code];
+  if (k) {
+    e.preventDefault(); if (e.repeat) return;
+    if (state === 'ready') start();
+    if (state !== 'over') { press(...VEC[k]); held[k] = true; }
+  } else if (e.code === 'Space' || e.code === 'Enter') {
+    if (state !== 'run' && e.target.closest?.('button')) return;   // zwykła obsługa przycisku z fokusem
+    e.preventDefault(); if (e.repeat) return;
+    const was = state; action();
+    if (was === 'run' && def.action) held.action = true;
+  } else if (e.code === 'KeyP') pause();
+  else if (e.code === 'Escape' && def) { if (state === 'run') pause(); else location.hash = ''; }
+  else if (e.code === 'KeyM') $('mute').click();
+});
+document.addEventListener('keyup', e => {
+  if (KEYS[e.code]) held[KEYS[e.code]] = false;
+  if (e.code === 'Space' || e.code === 'Enter') held.action = false;
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'run') pause(); });
+addEventListener('blur', release);
+
+let sound = store.get('arcade.sound', true);
+const syncSound = () => { setSound(sound); $('mute').ariaPressed = sound; };
+$('mute').onclick = () => { sound = !sound; store.set('arcade.sound', sound); syncSound(); };
+
+syncSound(); addEventListener('hashchange', route); route(); requestAnimationFrame(loop);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

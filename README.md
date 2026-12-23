@@ -1,0 +1,27 @@
+# Retro Arcade (PWA)
+
+Zbiór małych gier retro w jednej kieszonkowej konsolce. Statyczne pliki, zero builda, działa offline.
+
+- **Snake**: klasyczny wąż, trzy prędkości, ze ścianami lub bez.
+- **Nurt**: nocny spływ ślizgaczem. Energia zasila reflektor, więc im jej mniej, tym mniej widać. Zbieraj lilie, strzelaj do kłód i min, omijaj wiry, przebijaj lodowe tamy.
+
+## Uruchomienie
+
+    python3 -m http.server 8000
+
+i otwórz http://localhost:8000 (moduły JS nie działają z `file://`).
+
+## Sterowanie
+
+Krzyżak i przycisk A albo palec na ekranie. Klawiatura: strzałki/WASD, spacja (akcja), P (pauza), M (dźwięk), Esc (pauza, potem menu).
+
+## Nowa gra
+
+1. Dodaj `js/games/<nazwa>.js` z polami jak w `snake.js` i funkcją `create(api)`, która zwraca `reset`, `update(dt, input)`, `draw(cx, W)` oraz opcjonalnie `press(x, y)` i `optionChanged`.
+2. Dopisz ją w `js/games/index.js` i w `ASSETS` w `sw.js`.
+
+## Publikacja
+
+GitHub Pages: Settings → Pages → Deploy from branch `main` / root. Po każdej zmianie plików podbij wersję `CACHE` w `sw.js`.
+
+Czcionka: Silkscreen (SIL Open Font License 1.1).

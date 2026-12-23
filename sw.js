@@ -1,0 +1,23 @@
+// Po każdej zmianie plików podbij wersję.
+const PREFIX = 'retro-arcade-', CACHE = PREFIX + 'v1';
+const ASSETS = ['./', 'index.html', 'style.css', 'manifest.webmanifest',
+  'js/app.js', 'js/sound.js', 'js/games/index.js', 'js/games/snake.js', 'js/games/nurt.js',
+  'fonts/silkscreen.woff2', 'fonts/silkscreen-ext.woff2',
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE)
+    .then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
+});
+// Usuwamy tylko własne stare cache: na github.io domenę współdzielą też inne projekty.
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys()
+    .then(ks => Promise.all(ks.filter(k => k.startsWith(PREFIX) && k !== CACHE).map(k => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+// Najpierw cache: wszystkie moduły pochodzą zawsze z tej samej wersji.
+self.addEventListener('fetch', e => {
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  e.respondWith(caches.open(CACHE).then(c => c.match(e.request, { ignoreSearch: true })).then(hit => hit || fetch(e.request)));
+});

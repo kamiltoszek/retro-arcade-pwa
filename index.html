@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Retro Arcade</title>
+<meta name="theme-color" content="#2a2d33">
+<meta name="description" content="Kieszonkowy zbiór gier retro, działa offline">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Arcade">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<main class="dev">
+  <div class="top">
+    <button id="home" class="mini">menu</button>
+    <span id="scores"><span>wynik <b id="sc">0</b></span> <span>rekord <b id="hi">0</b></span></span>
+    <span class="tools"><button id="mute" class="mini" aria-label="Dźwięk">♪</button><button id="pause" class="mini" aria-label="Pauza">II</button></span>
+  </div>
+  <div class="bez">
+    <div class="scr" id="scr">
+      <canvas id="cv" aria-label="Ekran gry"></canvas>
+      <div class="ov" id="ov" hidden>
+        <h1 id="ovT"></h1>
+        <p id="ovP" aria-live="polite"></p>
+        <div id="opts"></div>
+        <button class="go" id="go">graj</button>
+      </div>
+      <nav class="menu" id="menu" aria-label="Wybór gry">
+        <h1>RETRO<br>ARCADE</h1>
+        <div id="list"></div>
+      </nav>
+    </div>
+  </div>
+  <div class="pad">
+    <div class="ab"><button id="act" aria-label="Akcja">A</button><span id="actL">wybierz</span></div>
+    <div class="dp" id="dp" role="group" aria-label="Krzyżak">
+      <i class="u">▲</i><i class="l">◀</i><i class="r">▶</i><i class="d">▼</i>
+    </div>
+  </div>
+</main>
+</body>
+</html>
