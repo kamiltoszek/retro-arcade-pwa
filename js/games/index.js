@@ -2,4 +2,5 @@
 import snake from './snake.js';
 import nurt from './nurt.js';
 import alien from './alien.js';
-export default [snake, nurt, alien];
+import kret from './kret.js';
+export default [snake, nurt, alien, kret];

@@ -137,7 +137,7 @@ let fired = false;                                   // click po przytrzymaniu s
 act.addEventListener('pointerdown', () => { fired = state === 'run' && !!def?.action; });
 act.addEventListener('click', () => { if (!fired) action(); fired = false; });
 
-// Palec na ekranie: gesty (swipe) albo ciągnięcie z automatycznym ogniem (drag).
+// Palec na ekranie: gesty (swipe), ciągnięcie z automatycznym ogniem (drag) albo pływająca gałka (stick).
 let tid = null, sx = 0, sy = 0;
 document.addEventListener('pointerdown', e => {
   unlock();
@@ -154,13 +154,23 @@ document.addEventListener('pointermove', e => {
     held.up = dy < -30; held.down = dy > 30;
     return;
   }
+  if (def.touch === 'stick') {
+    if (state !== 'run') return;
+    const ax = Math.abs(dx), ay = Math.abs(dy), far = Math.max(ax, ay);
+    if (far < 14) return;
+    held.left = ax >= ay && dx < 0; held.right = ax >= ay && dx > 0; held.up = ay > ax && dy < 0; held.down = ay > ax && dy > 0;
+    if (far > 40) { sx += dx * (1 - 40 / far); sy += dy * (1 - 40 / far); }   // środek gałki podąża za palcem
+    return;
+  }
   if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return;
   if (Math.abs(dx) > Math.abs(dy)) press(Math.sign(dx), 0); else press(0, Math.sign(dy));
   sx = e.clientX; sy = e.clientY;
 });
 for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, e => {
   if (e.pointerId !== tid) return;
-  tid = null; if (def?.touch === 'drag') held.action = held.up = held.down = false;
+  tid = null;
+  if (def?.touch === 'drag') held.action = held.up = held.down = false;
+  if (def?.touch === 'stick') held.left = held.right = held.up = held.down = false;
 });
 document.addEventListener('touchmove', e => { if (!e.target.closest('.menu,.ov')) e.preventDefault(); }, { passive: false });
 ov.addEventListener('click', e => { if (state === 'pause' && !e.target.closest('button')) start(); });
