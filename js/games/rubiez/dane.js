@@ -45,7 +45,7 @@ export const UPS = [
   { id: 'tar', name: 'tarcze', cost: [400, 900, 1900], what: 'więcej energii w tarczach' },
   { id: 'dzi', name: 'działa', cost: [350, 850, 1800], what: 'więcej energii dla broni' },
 ];
-export const SYS = { dzi: 'działa', tar: 'tarcze', sil: 'silnik' }, ROOM = { ...SYS, lad: 'ładownia' };
+export const SYS = { dzi: 'działa', tar: 'tarcze', sil: 'silnik' }, ROOM = { ...SYS, lad: 'ładownia', med: 'lazaret' };
 
 // t: czas ładowania w s, shots: strzały w salwie, en: potrzebna energia, pierce: omija tarcze, strip: ile warstw zdejmuje,
 // stun: na ile sekund wyłącza system, fire i hole: szansa pożaru i wyłomu, wide: rani też sąsiednie pomieszczenie
@@ -65,12 +65,20 @@ export const FOES = {
   taran: { names: ['Taran', 'Młot', 'Kowadło'], from: 0.9, hull: 1.45, dzi: 1, tar: 0, sil: 0.5, flee: 0, wp: ['rak', 'rak', 'las'], hint: 'taran: rakiety omijają tarcze, własnych nie ma' },
   widmo: { names: ['Widmo', 'Mgła', 'Cień'], from: 1.1, hull: 0.75, dzi: 1, tar: 0.8, sil: 2, flee: 0.45, wp: ['jon', 'las', 'las'], hint: 'widmo: uniki. najpierw celuj w silnik' },
   podpa: { names: ['Pochodnia', 'Żar', 'Krzesiwo'], from: 1.2, hull: 0.95, dzi: 1, tar: 1, sil: 0.9, wp: ['zap', 'las', 'zap'], hint: 'podpalacz: pilnuj, kto gasi pożary' },
+  korsa: { names: ['Hak', 'Kotwica', 'Rozpruwacz'], from: 0.8, hull: 0.95, dzi: 1, tar: 0.9, sil: 1, guns: 2, hands: 4, raid: 2, wp: ['jon', 'las', 'las'], hint: 'korsarz: gasi tarcze i wysyła ludzi na twój pokład' },
   krol: { names: ['Król Wraków'], only: true, boss: true, from: 0, hull: 2.6, dzi: 1.3, tar: 1.2, sil: 0.9, flee: 0, wp: ['imp', 'rak', 'zap'], hint: 'król wraków: nie ma okupu, nie ma litości' },
   patrol: { names: ['Patrol'], only: true, from: 0, hull: 1.1, dzi: 1, tar: 1.1, sil: 1, flee: 0, wp: ['las', 'jon', 'imp'], hint: 'patrol frakcji: masz u nich złą opinię' },
 };
 
+// Miejsca na szlakach działają na obie strony starcia.
+export const PLACES = {
+  ast: { name: 'pas asteroid', col: '#b07b4f', what: 'głazy biją w oba statki' },
+  bur: { name: 'burza jonowa', col: '#6fb7ff', what: 'tarcze wracają dwa razy wolniej' },
+  mgl: { name: 'mgławica', col: '#c58bff', what: 'wszystkim łatwiej o unik' },
+};
+
 export const SKILLS = {
-  str: { name: 'strzelec', col: '#ff7a5c', what: 'szybciej ładuje działa' }, osl: { name: 'osłonowy', col: '#6fb7ff', what: 'szybciej odnawia tarcze' },
+  str: { name: 'strzelec', col: '#ff7a5c', what: 'szybciej ładuje działa, lepiej się bije' }, osl: { name: 'osłonowy', col: '#6fb7ff', what: 'szybciej odnawia tarcze' },
   pil: { name: 'pilot', col: '#f2b84b', what: 'uniki i szybszy skok' }, mec: { name: 'mechanik', col: '#5fc7b5', what: 'naprawia i gasi dwa razy szybciej' },
 };
 export const PEOPLE = ['Iga', 'Borys', 'Lena', 'Tymon', 'Kaja', 'Olaf', 'Mira', 'Witek', 'Zoja', 'Igor', 'Hela', 'Bruno', 'Nina', 'Gustaw', 'Ada', 'Leon', 'Ruta', 'Marcel', 'Dorota', 'Kosma'];

@@ -23,9 +23,9 @@ export default {
     ['#0e1220', '5 6 7 7 #6fa552,1 11 2 2 #f2b84b,1 8 2 2 #f2b84b,1 5 2 2 #f2b84b', 'kropki to poziom kolonii. czerwone: brak zapasów'],
     ['#1b2238', '2 4 12 8 #f2b84b,4 6 8 1 #0a0d18,4 9 5 1 #0a0d18', 'rata schodzi sama. bez niej bank zabierze statek'],
     ['#1b2238', '2 6 3 4 #5fc7b5,6 6 3 4 #5fc7b5,10 6 3 4 #3d4a70', 'walka: dotknij swój system, by dodać energii'],
-    ['#43202a', '1 1 14 2 #f2b84b,1 13 14 2 #f2b84b,1 1 2 14 #f2b84b,13 1 2 14 #f2b84b,6 6 4 4 #ff6b57', 'system wroga: wskaż, w co mają bić działa'],
-    ['#1b2238', '6 2 4 4 #f0c9a4,4 6 8 5 #5fc7b5,5 11 2 3 #5fc7b5,9 11 2 3 #5fc7b5', 'wskaż człowieka i pomieszczenie: naprawi, zgasi'],
-    ['#0e1220', '3 3 3 10 #f2b84b,10 3 3 10 #f2b84b', 'stop: zatrzymuje walkę, masz czas pomyśleć'],
+    ['#43202a', '1 1 14 2 #f2b84b,1 13 14 2 #f2b84b,1 1 2 14 #f2b84b,13 1 2 14 #f2b84b,6 6 4 4 #ff6b57', 'pokój wroga: tu biją działa i tu wyślesz ludzi'],
+    ['#1b2238', '6 2 4 4 #f0c9a4,4 6 8 5 #5fc7b5,5 11 2 3 #5fc7b5,9 11 2 3 #5fc7b5', 'wskaż człowieka i pokój: naprawi, zgasi, wejdzie'],
+    ['#0e1220', '3 3 3 10 #f2b84b,10 3 3 10 #f2b84b', 'stop zatrzymuje walkę. śluza gasi, ale i dusi'],
   ],
 
   create(api) {
@@ -41,7 +41,7 @@ export default {
       fly(to) { A.trip = w.depart(A.S, to); if (!A.trip) return; A.save(); A.keep(); A.day = 0; A.note = ''; A.go('lot'); api.beep(120, 420, 500, 'sawtooth'); },
       battle(why = A.foe) {
         const S = A.S, p = w.threat(S), job = why === 'list' && S.jobs.find(j => j.k === 'list' && j.to === A.trip.to);
-        A.fight = false; A.foe = null; A.result = ''; A.b = walka.newBattle(S, walka.makeFoe(S, why === 'patrol' || why === 'krol' ? why : undefined, why === 'krol' ? Math.max(3.4, p * 1.2) : p * (why === 'siege' ? 1.15 : job ? 1.2 : w.rnd(0.85, 1.15))));
+        A.fight = false; A.foe = null; A.result = ''; if (A.trip) A.trip.fought = true; A.b = walka.newBattle(S, walka.makeFoe(S, why === 'patrol' || why === 'krol' ? why : undefined, why === 'krol' ? Math.max(3.4, p * 1.2) : p * (why === 'siege' ? 1.15 : job ? 1.2 : w.rnd(0.85, 1.15))), why === 'siege' ? null : A.trip?.place);
         Object.assign(A.b, { why, fac: S.sys[A.trip?.to ?? S.at].fac }); if (job) A.b.foe.name = job.name; A.go('walka'); api.buzz('warn'); api.beep(400, 200, 300); },
       choose(c) { const r = c.do(A.S, A.trip); A.result = r.t ?? r; A.fight = !!r.fight; A.foe = r.foe; A.focus = 'dalej'; api.buzz('place'); api.score(w.worth(A.S)); },
       finish() { A.focus = 'dalej'; A.result = walka.settle(A.S, A.b, A.paid); aftermath(); const won = A.b.end === 'won'; api.beep(won ? 400 : 300, won ? 900 : 120, 400); api.buzz(won ? 'level' : 'hurt'); },
@@ -102,13 +102,13 @@ export default {
       else if (input.action && !wasA) fire(list().find(b => b.k === A.focus));
       if (A.over) return;
       if (input.b && !wasB && A.b && !A.b.end) A.b.paused = !A.b.paused;
-      if (input.c && !wasC && A.b) A.b.sel = null;
+      if (input.c && !wasC && A.b) { A.b.sel = null; A.b.vent = false; }
       if (input.c && !wasC && PORT.includes(A.scr)) A.go('port');
       wasA = input.action; wasB = input.b; wasC = input.c;
       if (A.scr === 'lot') travel(dt);
       else if (A.scr === 'walka') {
         const n = A.b.fx.length; walka.update(A.b, dt);
-        for (const f of A.b.fx) if (!f.snd) { f.snd = true; f.k === 'fire' ? api.beep(900, 300, 90, 'sawtooth', 0.03) : f.k === 'hit' ? (api.beep(160, 60, 160), api.buzz(f.mine ? 'hit' : 'hurt')) : f.k === 'dead' ? (api.beep(300, 80, 600, 'triangle'), api.buzz('hurt')) : api.beep(600, 500, 50, 'triangle'); }
+        for (const f of A.b.fx) if (!f.snd) { f.snd = true; f.k === 'fire' ? api.beep(...{ rak: [180, 420, 260, 'sawtooth', 0.03], jon: [400, 1000, 160, 'sine', 0.05], zap: [300, 160, 200, 'sawtooth', 0.03], pro: [240, 900, 480, 'triangle', 0.05], imp: [1200, 500, 60, 'square', 0.02] }[f.id] ?? [900, 300, 90, 'sawtooth', 0.03]) : f.k === 'hit' ? (api.beep(160, 60, 160), api.buzz(f.mine ? 'hit' : 'hurt')) : f.k === 'dead' ? (api.beep(300, 80, 600, 'triangle'), api.buzz('hurt')) : f.k === 'raid' ? (api.beep(700, 350, 350, 'square'), api.buzz('warn')) : f.k === 'rock' ? api.beep(120, 50, 200, 'triangle') : api.beep(600, 500, 50, 'triangle'); }
         if (A.b.end && !A.result) A.finish();
       }
     }

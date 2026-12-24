@@ -45,7 +45,7 @@ export function newWorld(lvl = 1, one = 0) {
   const S = {
     lvl, day: 0, money: L.money, at: Math.max(0, sys.findIndex(s => s.type === 'rol')), sys, cargo: {}, seen: [], crew: [],
     debt: { left: L.debt, rate: L.rate, due: EVERY, late: 0 },
-    ship: newShip(), one, cap: 1, jobs: [], rep: { osa: 0, kar: 0, aka: 0 }, log: [], trip: null,
+    ship: newShip(), one, cap: 1, jobs: [], rep: { osa: 0, kar: 0, aka: 0 }, log: [], trip: null, calm: 1, quiet: false,
     stat: { trips: 0, wins: 0, jobs: 0 },
   };
   crewUp(S);
@@ -220,7 +220,7 @@ export function nextCaptain(S) {
   if (S.one || S.debt.left + 1000 > LEVELS[S.lvl].debt * 2) return false;
   const good = S.sys.map((s, i) => i).filter(i => !S.sys[i].pir).sort((a, b) => S.sys[b].dev - S.sys[a].dev || S.sys[b].own - S.sys[a].own);
   for (const j of S.jobs) finishJob(S, j, false);
-  S.cap++; S.dead = undefined; S.at = good[0]; S.cargo = {}; S.ship = newShip(); S.trip = null;
+  S.cap++; S.dead = undefined; S.at = good[0]; S.cargo = {}; S.ship = newShip(); S.trip = null; S.calm = 1; S.quiet = false;
   S.money = Math.round(LEVELS[S.lvl].money * 0.8); S.debt.left += 1000; S.debt.late = 0; S.debt.due = Math.max(S.debt.due, S.day) + EVERY;
   crewUp(S); stock(S, S.at); note(S, `kapitan nr ${S.cap} przejmuje dług i marzenia`);
   return true;
@@ -245,21 +245,24 @@ export function ending(S) {
 }
 
 /* ---------- podróż ---------- */
+// Miejsce zależy tylko od szlaku, więc gracz może je poznać i omijać. Nie wymaga zapisu.
+export function place(S, a, b) { const p = S.sys[a], q = S.sys[b], n = (p.x * q.x * 7 + p.y * q.y * 13 + (p.x + q.x) * 31 + p.y + q.y) % 11; return ['ast', 'bur', 'mgl', 'ast', 'bur', 'mgl'][n] ?? null; }
 export const days = (S, a, b) => Math.max(1, Math.round(dist(S.sys[a], S.sys[b]) / 27 / (1 + 0.22 * (S.ship.up.sil - 1))));
-export function danger(S) { return Math.min(0.45, 0.12 + cargoValue(S) / 9000 + S.day / 3000); }
+// Ryzyko rośnie z każdym lotem bez walki (S.calm), więc starcia nie giną w długich seriach spokoju.
+export function danger(S) { return Math.min(0.7, 0.08 + 0.14 * (S.calm ?? 1) + cargoValue(S) / 9000 + S.day / 3000) + (S.jobs.some(j => j.k === 'eskorta') ? 0.2 : 0); }
 export function depart(S, to) {
   if (!port(S).links.includes(to)) return null;
-  const d = days(S, S.at, to), r = Math.random(), p = danger(S) + (S.jobs.some(j => j.k === 'eskorta') ? 0.25 : 0);
-  const T = { from: S.at, to, days: d, left: d, at: Math.ceil(d / 2), what: r < p ? 'walka' : r < p + 0.38 ? 'zdarzenie' : null, foe: null };
+  const d = days(S, S.at, to), r = Math.random(), p = danger(S);
+  const T = { from: S.at, to, days: d, left: d, at: Math.ceil(d / 2), place: place(S, S.at, to), what: r < p ? 'walka' : r < p + (1 - p) * (S.quiet ? 1 : 0.7) ? 'zdarzenie' : null, foe: null };   // po pustym locie zawsze coś się dzieje
   const hunt = S.jobs.find(j => j.k === 'list' && j.to === to);
   if (hunt) { T.what = 'walka'; T.foe = 'list'; }
   else if (S.rep[S.sys[to].fac] < -50 && Math.random() < 0.5) { T.what = 'walka'; T.foe = 'patrol'; }
   else if (S.jobs.some(j => j.k === 'przemyt') && Math.random() < 0.22) T.what = 'kontrola';
-  return T;
+  T.empty = !T.what; return T;
 }
 // Przylot: dywidenda, cło i zlecenia. Zwraca wiadomości.
 export function arrive(S, trip) {
-  const msg = []; S.at = trip.to; S.trip = null; S.stat.trips++; for (const c of S.crew) c.hp = HP;
+  const msg = []; S.at = trip.to; S.trip = null; S.stat.trips++; S.calm = trip.fought ? 0 : (S.calm ?? 1) + 1; S.quiet = !!trip.empty && !trip.fought; for (const c of S.crew) c.hp = HP;
   const s = port(S), dv = dividend(S, s); s.last = S.day;
   if (dv) { S.money += dv; msg.push(`udział w kolonii: +${dv} cr`); }
   if (S.rep[s.fac] < -20) { const c = Math.min(S.money, Math.round(cargoValue(S) * 0.05)); if (c) { S.money -= c; msg.push(`cło karne: ${c} cr`); } }

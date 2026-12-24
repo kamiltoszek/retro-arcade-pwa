@@ -81,6 +81,50 @@ test('załoga: gasi pożar, bez niej ogień niszczy system', () => {
   const fight = crew => { const S = w.newWorld(1); if (!crew) S.crew = []; const B = walka.newBattle(S); B.paused = false; B.foe.wp = []; B.me.wp = []; B.me.sys.dzi.fire = 0.5; for (let t = 0; t < 12; t += 1 / 30) walka.update(B, 1 / 30); return B.me.sys.dzi; };
   assert.equal(fight(true).fire, 0); const r = fight(false); assert(r.fire > 0.9 && r.dmg > 0);
 });
+const duel = (kind = 'pirat', p = 1.4, place = null) => { const S = w.newWorld(1), B = walka.newBattle(S, walka.makeFoe(S, kind, p), place); B.paused = false; B.foe.wp = []; B.me.wp = []; B.foe.hull = B.foe.max = B.me.hull = B.me.max = 99; return { S, B }; };
+const go = (B, s) => { for (let t = 0; t < s && !B.end; t += 1 / 30) walka.update(B, 1 / 30); };
+test('przekrój: załoga idzie przez pokoje, omija ogień i może zawrócić', () => {
+  const { B } = duel(), c = B.me.crew[0]; c.at = 'dzi'; c.go = 0; B.me.sys.tar.fire = 0.5;
+  assert.deepEqual(walka.way(B.me, 'dzi', 'sil'), ['dzi', 'med', 'lad', 'sil']); assert.deepEqual(walka.way(B.me, 'tar', 'lad'), ['tar', 'lad']); B.me.sys.tar.fire = 0;
+  walka.send(B.me, c, 'sil'); assert.equal(walka.inRoom(B.me, 'sil').includes(c), false); go(B, walka.STEP); assert(c.go > 0); go(B, walka.STEP + 0.1); assert(walka.inRoom(B.me, 'sil').includes(c));
+  walka.send(B.me, c, 'tar'); go(B, walka.STEP / 3); const [, f] = walka.step(c); walka.send(B.me, c, 'sil'); assert(Math.abs(c.go - f * walka.STEP) < 0.01); go(B, 0.5); assert(walka.inRoom(B.me, 'sil').includes(c));
+  for (let i = 0; i < 300; i++) { walka.send(B.me, c, w.pick(walka.ROOMS)); go(B, w.rnd(0, 1.5)); const [n, q] = c.go > 0 ? walka.step(c) : [0, 0]; assert(n >= 0 && q >= 0 && q <= 1 && (!(c.go > 0) || c.path[n + 1])); }
+});
+test('abordaż: tarcze odbijają kapsułę, intruz psuje system, a powrót jest wolny', () => {
+  const { B } = duel(), c = B.me.crew[0]; B.foe.sh = 1; assert.equal(walka.order(B, B.me, c, B.foe, 'dzi'), false); assert(!c.away);
+  B.foe.sh = 0; B.foe.crew = []; assert(walka.order(B, B.me, c, B.foe, 'dzi')); assert.equal(walka.order(B, B.me, c, B.me, 'dzi'), false, 'kapsuła nie zawraca');
+  go(B, 12); assert(walka.guests(B, B.foe, 'dzi').includes(c)); assert(B.foe.sys.dzi.dmg > 0); assert(!B.end);
+  B.foe.sh = 2; assert(walka.order(B, B.me, c, B.me, 'lad')); go(B, 3); assert(walka.inRoom(B.me, 'lad').includes(c));
+});
+test('abordaż: zabita załoga to przejęty statek, ale nie u króla wraków', () => {
+  for (const [kind, end] of [['pirat', 'won'], ['krol', null]]) { const { S, B } = duel(kind); for (const c of B.foe.crew) c.hp = 0; go(B, 0.1); assert.equal(B.end, end); if (end) assert(walka.settle(S, B).includes('przejęty')); }
+});
+test('abordaż: wróg skacze z ludźmi na pokładzie, a własny skok na nich czeka', () => {
+  let { S, B } = duel(); const c = B.me.crew[0], n = c.n; Object.assign(c, { away: true, at: 'lad', hp: 99 }); B.foe.run = true; B.foe.jump = 0.999; go(B, 1); assert.equal(B.end, 'gone'); walka.settle(S, B); assert(!S.crew.some(q => q.n === n));
+  ({ B } = duel()); const d = B.me.crew[0]; Object.assign(d, { away: true, at: 'lad', hp: 99 }); B.me.run = true; B.me.jump = 1; go(B, 1); assert.equal(B.end, null); d.away = false; go(B, 0.1); assert.equal(B.end, 'fled');
+});
+test('korsarz: wchodzi dopiero przy zgaszonych tarczach, kradnie i psuje', () => {
+  const { B } = duel('korsa'); B.me.sh = 9; B.me.sys.tar.lv = 20; B.me.sys.tar.en = 20; go(B, 8); assert(!B.raid);
+  B.me.sys.tar.en = 0; B.me.sh = 0; B.me.crew = []; go(B, 25); assert(B.raid); assert.equal(B.foe.crew.filter(c => c.away).length, 2); assert(walka.KEYS.some(k => B.me.sys[k].dmg) || B.lost || !Object.keys(B.cargo).length);
+});
+test('zepsuta broń: nie strzela i nie bierze energii, a załoga ją naprawia', () => {
+  const { B } = duel(); B.me.wp = [{ id: 'las', ch: 0.5, brk: 1 }]; B.me.crew.forEach(c => walka.send(B.me, c, 'dzi')); go(B, 1.5); assert(!B.me.wp[0].on && B.me.wp[0].ch < 0.5); go(B, 12); assert.equal(B.me.wp[0].brk, 0); assert(B.me.wp[0].on);
+  let n = 0; for (let i = 0; i < 40; i++) { const { B } = duel(); B.me.sh = 0; B.me.sys.tar.en = 0; B.me.sys.sil.en = 0; B.foe.wp = [{ id: 'rak', ch: 0.99, brk: 0 }]; B.foe.aim = 'dzi'; B.me.wp = [{ id: 'las', ch: 0, brk: 0 }]; for (let t = 0; t < 3; t += 1 / 30) { walka.update(B, 1 / 30); if (B.me.wp[0].brk) { n++; break; } } } assert(n > 3 && n < 25, `zepsuta ${n}/40`);
+});
+test('śluza: próżnia gasi ogień, rani ludzi, wypędza intruzów i wraca po zamknięciu', () => {
+  const { B } = duel(), r = B.me.sys.sil; r.fire = 0.9; r.open = true; go(B, 6); assert.equal(r.fire, 0); assert.equal(r.air, 0);
+  const c = B.me.crew[0]; walka.send(B.me, c, 'sil'); go(B, 5); assert(c.hp < 2.7); walka.send(B.me, c, 'lad'); r.open = false; go(B, 8); assert.equal(r.air, 1);
+  const f = B.foe.crew[0]; Object.assign(f, { away: true, at: 'sil', go: 0 }); r.open = true; go(B, 5); assert(f.at !== 'sil' || f.hp <= 0);
+});
+test('lazaret: leczy, a po trafieniu przestaje', () => {
+  const { B } = duel(), c = B.me.crew[0]; Object.assign(c, { at: 'med', hp: 1 }); go(B, 5); assert(c.hp > 1.4); B.me.sys.med.dmg = 1; B.me.sys.med.fix = -99; const h = c.hp; go(B, 3); assert(c.hp <= h);
+});
+test('miejsca: stałe dla szlaku w obie strony i każde działa', () => {
+  const seen = new Set(); for (let i = 0; i < 60; i++) { const S = w.newWorld(1); S.sys.forEach((s, a) => s.links.forEach(b => { assert.equal(w.place(S, a, b), w.place(S, b, a)); seen.add(w.place(S, a, b)); })); } assert.deepEqual([...seen].sort(), ['ast', 'bur', 'mgl', null]);
+  const calm = duel().B, fog = duel('pirat', 1.4, 'mgl').B; assert(walka.evade(fog.me) >= 0.15 && walka.evade(fog.me) > walka.evade({ ...fog.me, fog: 0 })); assert.equal(calm.me.fog, 0);
+  const rocks = duel('pirat', 1.4, 'ast').B; go(rocks, 60); assert(rocks.me.hull + rocks.foe.hull < 198, 'głazy nic nie robią');
+  const up = place => { const { B } = duel('pirat', 1.4, place); B.me.sh = 0; B.foe.crew = []; B.me.crew = []; let t = 0; while (!B.me.sh && t < 60) { walka.update(B, 1 / 30); t += 1 / 30; } return t; }; const a = up(null), b = up('bur'); assert(b > a * 1.8 && b < 60, `${a} ${b}`);
+});
 test('załoga: śmierć jest trwała, przeżyli zdobywają doświadczenie, a chwilowe pola nie trafiają do zapisu', () => {
   const S = w.newWorld(1), B = walka.newBattle(S); B.me.crew[0].hp = 0; B.end = 'won'; const t = walka.settle(S, B);
   assert.equal(S.crew.length, 1); assert(t.includes('żegnaj')); assert.deepEqual(Object.keys(S.crew[0]).sort(), ['hp', 'n', 'sk', 'xp']);
@@ -98,6 +142,21 @@ test('kolonie: dostawy podnoszą poziom, brak zapasów go obniża, a piraci zajm
   assert(S.sys.some(s => s.pir)); const i = S.sys.findIndex(s => s.pir); w.liberate(S, i); assert(!S.sys[i].pir);
 });
 test('kolonie: nowe towary powstają dopiero na odpowiednim poziomie', () => { for (const g of D.GOODS.filter(g => g.from)) { const S = rich(), p = w.port(S); p.type = g.from; p.dev = g.dev - 1; assert.equal(w.buy(S, g.id, 1), 0); p.dev = g.dev; assert.equal(w.buy(S, g.id, 1), 1); } });
+test('podróż: nigdy dwa puste loty z rzędu, a pierwsza walka przychodzi szybko', () => {
+  let late = 0;
+  for (let i = 0; i < 300; i++) {
+    const S = w.newWorld(1); if (i % 2) { delete S.calm; delete S.quiet; }    // stary zapis nie ma tych pól
+    let empty = 0, first = 0;
+    for (let k = 1; k <= 20; k++) {
+      const T = w.depart(S, w.pick(w.port(S).links)); assert(w.danger(S) > 0 && w.danger(S) <= 0.9);
+      empty = T.what ? 0 : empty + 1; assert(empty < 2, 'dwa puste loty z rzędu');
+      if (T.what === 'walka') { T.fought = true; first ||= k; }
+      w.arrive(S, T); if (T.fought) assert.equal(S.calm, 0);
+    }
+    if (!first || first > 6) late++;
+  }
+  assert(late <= 15, `za późna pierwsza walka: ${late}/300`);
+});
 test('zlecenia: każdy rodzaj da się wykonać w terminie i każdy może przepaść', () => {
   const seen = new Set();
   for (let i = 0; i < 300; i++) {

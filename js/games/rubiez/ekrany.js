@@ -1,8 +1,9 @@
 // Ekrany Rubieży. Każdy to { btns(A), draw(A, cx) }; A trzyma stan S i to, co chwilowe (lot, starcie, zdarzenie).
-import { GOODS, G, TYPES, UPS, MAXUP, ROOM, WEAPONS, SLOTS, FOES, SKILLS, CREW, HP, NEED, DEV, GROW, FACTIONS, HULLS } from './dane.js';
+import { GOODS, G, TYPES, UPS, MAXUP, WEAPONS, SLOTS, FOES, SKILLS, CREW, HP, NEED, DEV, GROW, FACTIONS, HULLS, PLACES } from './dane.js';
 import * as w from './swiat.js';
 import * as walka from './walka.js';
 import * as zd from './zdarzenia.js';
+import { room, drawShip, drawShots, drawWreck, drawPeople, drawPlace } from './przekroj.js';
 import { C, rect, text, fit, wrap, bar, pips, ship, stars, planet, man } from './ui.js';
 
 const BACK = A => ({ k: 'wroc', x: 8, y: 352, w: 96, h: 42, t: 'wróć', fn: () => A.go('port') });
@@ -179,8 +180,8 @@ export const SCREENS = {
       const S = A.S; stars(cx, 0, 0, 320, 400, 0, 60);
       S.sys.forEach((s, i) => s.links.forEach(j => {
         if (j < i) return;
-        const q = S.sys[j], near = i === S.at || j === S.at, n = Math.hypot(q.x - s.x, q.y - s.y) / 7 | 0;
-        for (let k = 1; k < n; k++) rect(cx, s.x + (q.x - s.x) * k / n - 1, s.y + 34 + (q.y - s.y) * k / n - 1, 2, 2, near ? C.gold : C.line);
+        const q = S.sys[j], near = i === S.at || j === S.at, pl = PLACES[w.place(S, i, j)], n = Math.hypot(q.x - s.x, q.y - s.y) / 7 | 0;
+        for (let k = 1; k < n; k++) rect(cx, s.x + (q.x - s.x) * k / n - 1, s.y + 34 + (q.y - s.y) * k / n - 1, 2, 2, near ? pl?.col ?? C.gold : C.line);
       }));
       S.sys.forEach((s, i) => {
         planet(cx, s.x, s.y + 34, 10, TYPES[s.type].col, i);
@@ -198,7 +199,8 @@ export const SCREENS = {
         fit(cx, job ? w.jobText(S, job) + `, dni: ${job.due - S.day}` : s.ev ? s.ev.t : `tanio: ${cheap(S, A.sel)}`, 10, 304, 300, job ? C.teal : s.ev ? C.gold : C.text, 10);
         fit(cx, `potrzebuje: ${need(s)}`, 10, 317, 300, C.text, 10); colony(cx, s, 10, 329);
       }
-      fit(cx, `ryzyko napadu ${Math.round(w.danger(S) * 100)}% · ${debtLine(S)[0]}`, 10, 341, 300, C.dim, 9);
+      const pl = w.port(S).links.includes(A.sel) && !s.pir && PLACES[w.place(S, S.at, A.sel)];
+      fit(cx, `ryzyko napadu ${Math.round(w.danger(S) * 100)}% · ${pl ? `${pl.name}: ${pl.what}` : debtLine(S)[0]}`, 10, 341, 300, pl ? pl.col : C.dim, 9);
     },
   },
 
@@ -208,7 +210,7 @@ export const SCREENS = {
       const S = A.S, T = A.trip, k = 1 - (T.left - Math.min(1, A.day)) / T.days;
       stars(cx, 0, 0, 320, 400, A.t * 60, 90); ship(cx, 'me' + A.S.ship.kind, 110, 165, 8, false, '#a9b4c9', A.t);
       head(A, cx, 'w podróży'); text(cx, `${S.sys[T.from].name} - ${S.sys[T.to].name}`, 160, 270, C.text, 12, 'center');
-      bar(cx, 40, 288, 240, 8, k, C.gold, C.panel); if (A.note) fit(cx, A.note, 160, 316, 300, C.teal, 11, 'center');
+      bar(cx, 40, 288, 240, 8, k, C.gold, C.panel); const pl = PLACES[T.place]; if (pl) { drawPlace(cx, T.place, A.t); fit(cx, `${pl.name}: ${pl.what}`, 160, 340, 300, pl.col, 10, 'center'); } if (A.note) fit(cx, A.note, 160, 316, 300, C.teal, 11, 'center');
       const [t, c] = debtLine(S); fit(cx, t, 160, 380, 300, c, 10, 'center');
     },
   },
@@ -247,62 +249,45 @@ export const SCREENS = {
     btns(A) {
       const B = A.b, S = A.S, X = i => 8 + i * 77;
       if (B.end) return [{ k: 'dalej', x: 8, y: 344, w: 304, h: 48, t: 'dalej', hot: true, fn: () => A.after() }];
-      const mine = k => () => {
-        const c = B.me.crew.find(q => q.i === B.sel);
-        if (c) { walka.send(c, k); B.sel = null; A.api.beep(420, 520, 60); }
-        else if (k !== 'lad') { walka.cycle(B.me, k); A.api.beep(300, 360, 40); }
-      };
+      const who = () => B.me.crew.find(q => q.i === B.sel && q.hp > 0);
+      const send = (c, sh, k) => { if (walka.order(B, B.me, c, sh, k)) { B.sel = null; A.api.beep(420, 520, 60); } else { B.msg = c.go > 0 ? `${c.n} jest w drodze` : 'tarcze wroga odbiją kapsułę, najpierw je zbij'; A.api.beep(200, 150, 90); } };
+      const mine = k => () => { const c = who(); B.msg = null; if (B.vent) { const r = B.me.sys[k]; r.open = !r.open; B.vent = false; A.api.beep(r.open ? 700 : 200, r.open ? 150 : 400, 250, 'sawtooth', 0.03); } else if (c) send(c, B.me, k); else if (walka.KEYS.includes(k)) { walka.cycle(B.me, k); A.api.beep(300, 360, 40); } };
+      const foe = k => () => { const c = who(); B.msg = null; B.vent = false; if (c) send(c, B.foe, k); else { B.me.aim = k; A.api.beep(500, 600, 40); } };
       return [
-        ...walka.ROOMS.map((k, i) => ({ k: 'f' + k, x: X(i), y: 86, w: 73, h: 50, bare: true, sys: k, fn: () => { B.me.aim = k; A.api.beep(500, 600, 40); } })),
-        ...walka.ROOMS.map((k, i) => ({ k: 'm' + k, x: X(i), y: 238, w: 73, h: 54, bare: true, sys: k, own: true, fn: mine(k) })),
-        ...B.me.crew.filter(c => c.hp > 0).map((c, i) => ({ k: 'z' + c.i, x: X(i), y: 297, w: 73, h: 42, bare: true, c, fn: () => { B.sel = B.sel === c.i ? null : c.i; A.api.beep(600, 640, 40); } })),
-        { k: 'run', x: 8, y: 346, w: 98, h: 46, t: B.me.run ? 'zostań' : 'uciekaj', on: B.me.run, fn: () => { B.me.run = !B.me.run; } },
-        { k: 'okup', x: 111, y: 346, w: 98, h: 46, t: 'okup', sub: w.cargoValue(S) ? 'część ładunku' : 'gotówka', off: B.foe.boss, fn: () => { A.paid = walka.surrender(S, B); } },
-        { k: 'stop', x: 214, y: 346, w: 98, h: 46, t: B.paused ? 'walcz!' : 'pauza', hot: B.paused, fn: () => { B.paused = !B.paused; } },
+        ...walka.ROOMS.map(k => ({ k: 'f' + k, ...room(false, k), bare: true, fn: foe(k) })),
+        ...walka.ROOMS.map(k => ({ k: 'm' + k, ...room(true, k), bare: true, fn: mine(k) })),
+        ...B.me.crew.filter(c => c.hp > 0).map((c, i) => ({ k: 'z' + c.i, x: X(i), y: 291, w: 73, h: 46, bare: true, c, fn: () => { B.msg = null; B.vent = false; B.sel = B.sel === c.i ? null : c.i; A.api.beep(600, 640, 40); } })),
+        { k: 'run', x: X(0), y: 346, w: 73, h: 46, t: B.me.run ? 'zostań' : 'uciekaj', on: B.me.run, fn: () => { B.me.run = !B.me.run; } },
+        { k: 'okup', x: X(1), y: 346, w: 73, h: 46, t: 'okup', sub: w.cargoValue(S) ? 'ładunek' : 'gotówka', off: B.foe.boss, fn: () => { A.paid = walka.surrender(S, B); } },
+        { k: 'sluza', x: X(2), y: 346, w: 73, h: 46, t: 'śluza', sub: B.vent ? 'gdzie?' : 'próżnia', on: B.vent, fn: () => { B.msg = null; B.sel = null; B.vent = !B.vent; A.api.beep(500, 300, 60); } },
+        { k: 'stop', x: X(3), y: 346, w: 73, h: 46, t: B.paused ? 'walcz!' : 'pauza', hot: B.paused, fn: () => { B.paused = !B.paused; } },
       ];
     },
     draw(A, cx) {
-      const B = A.b, blue = '#6fb7ff'; stars(cx, 0, 0, 320, 400, A.t * 8, 70);
+      const B = A.b, blue = '#6fb7ff', pl = PLACES[B.place]; stars(cx, 0, 0, 320, 400, A.t * 8, 70); drawPlace(cx, B.place, A.t);
       const side = (sh, y, own) => {
-        fit(cx, own ? 'ty' : sh.name, 10, y, 90, own ? C.teal : C.red, 12);
-        bar(cx, 104, y - 4, 110, 8, sh.hull / sh.max, own ? C.teal : C.red, C.panel); text(cx, `${Math.max(0, sh.hull)}/${sh.max}`, 219, y, C.text, 9);
-        for (let i = 0; i < walka.layers(sh); i++) rect(cx, 272 + i * 12, y - 4, 9, 8, i < sh.sh ? blue : C.panel);
-        if (sh.run) { bar(cx, 104, y + 6, 110, 4, sh.jump, C.gold, C.panel); text(cx, 'skok', 219, y + 9, C.gold, 8); }
+        const x = own ? 34 : 104, w = own ? 100 : 110;
+        fit(cx, own ? 'ty' : sh.name, 10, y, x - 14, own ? C.teal : C.red, 12);
+        bar(cx, x, y - 4, w, 8, sh.hull / sh.max, own ? C.teal : C.red, C.panel); text(cx, `${Math.max(0, sh.hull)}/${sh.max}`, x + w + 5, y, C.text, 9);
+        for (let i = 0; i < walka.layers(sh); i++) rect(cx, x + w + 46 + i * 11, y - 4, 8, 8, i < sh.sh ? blue : C.panel);
+        if (sh.run) { bar(cx, x, y + 5, w, 3, sh.jump, C.gold, C.panel); text(cx, 'skok', x + w + 5, y + 9, C.gold, 8); }
       };
-      side(B.foe, 11, false); side(B.me, 226, true);
-      ship(cx, B.foe.kind, 200, 27, 7, true, '#c98f7d', A.t); ship(cx, 'me' + A.S.ship.kind, 22, 163, 7, false, '#a9b4c9', A.t);
-      for (const [sh, x, y] of [[B.foe, 194, 22], [B.me, 16, 158]]) if (sh.sh) { cx.strokeStyle = blue; cx.lineWidth = sh.sh; cx.strokeRect(x, y, 110, 59); }
-      const guns = (sh, x, y, c) => sh.wp.forEach((q, i) => { const W = WEAPONS[q.id]; fit(cx, W.name, x, y + i * 17, 72, q.on === false ? '#5d6785' : c, 10); bar(cx, x + 76, y - 4 + i * 17, 66, 8, q.ch, W.col, C.panel); });
-      guns(B.foe, 10, 34, C.dim); guns(B.me, 166, 172, C.text);
-      for (const b of this.btns(A)) if (b.sys) {
-        const s = (b.own ? B.me : B.foe).sys[b.sys], aim = !b.own && B.me.aim === b.sys, lad = b.sys === 'lad';
-        rect(cx, b.x, b.y, b.w, b.h, s.hole ? '#05060c' : s.dmg ? '#43202a' : C.panel);
-        if (s.fire > 0) for (let i = 0; i < 9; i++) { const h = (0.4 + 0.6 * Math.abs(Math.sin(A.t * 6 + i * 2))) * s.fire * b.h * 0.7; rect(cx, b.x + 2 + i * 7.7, b.y + b.h - h, 7, h, i % 2 ? '#ff9d3c90' : '#ff6b5790'); }
-        cx.strokeStyle = aim ? C.gold : s.hole ? blue : C.line; cx.lineWidth = aim ? 3 : 1; cx.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
-        fit(cx, ROOM[b.sys], b.x + 6, b.y + 12, 62, aim ? C.gold : C.text, 10);
-        if (!lad) pips(cx, b.x + 6, b.y + 21, walka.cap(s), s.stun ? 0 : s.en, s.dmg, b.own ? C.teal : C.red, 9);
-        else text(cx, b.own ? `${w.load(A.S)} szt.` : 'łup', b.x + 6, b.y + 26, C.dim, 9);
-        const st = s.fire > 0 ? ['pożar', C.gold] : s.hole > 0 ? ['wyłom', blue] : s.stun > 0 ? ['jon', blue] : null;
-        if (st && (!b.own || !walka.inRoom(B.me, b.sys).length)) text(cx, st[0], b.x + 6, b.y + b.h - 9, st[1], 9);
-        else if (s.dmg) bar(cx, b.x + 6, b.y + b.h - 5, 60, 3, s.fix, C.gold);
-        if (b.own) B.me.crew.filter(c => c.hp > 0 && c.at === b.sys).forEach((c, i) => { cx.globalAlpha = c.go > 0 ? 0.4 : 1; man(cx, b.x + 6 + i * 16, b.y + 33, 1.8, SKILLS[c.sk].col); cx.globalAlpha = 1; });
-      } else if (b.c) {
+      side(B.foe, 9, false); side(B.me, 257, true); if (pl) fit(cx, pl.name, 312, 257, 76, pl.col, 9, 'right');
+      const guns = (sh, y, c) => sh.wp.forEach((q, i) => { const W = WEAPONS[q.id], x = 10 + i * 102; fit(cx, q.brk ? `${W.name}: awaria` : W.name, x, y, 94, q.brk ? C.red : q.on === false ? '#5d6785' : c, 9); bar(cx, x, y + 6, 94, 4, q.brk ? 1 - q.brk : q.ch, q.brk ? C.red : W.col, C.panel); });
+      guns(B.foe, 23, C.dim); guns(B.me, 272, C.text);
+      drawShip(cx, B, false, B.foe.kind, B.me.aim, A.t); drawShip(cx, B, true, 'me' + A.S.ship.kind, null, A.t, w.load(A.S)); drawPeople(cx, B, A.t);
+      for (const b of this.btns(A)) if (b.c) {
         const c = b.c, on = B.sel === c.i; rect(cx, b.x, b.y, b.w, b.h, on ? C.line : C.bg); cx.strokeStyle = on ? C.gold : C.line; cx.lineWidth = on ? 2 : 1; cx.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
-        man(cx, b.x + 6, b.y + 11, 2.2, SKILLS[c.sk].col); fit(cx, c.n, b.x + 24, b.y + 15, 46, C.text, 10); bar(cx, b.x + 24, b.y + 26, 42, 5, c.hp / HP, c.hp < 1.5 ? C.red : C.teal, C.dark);
+        man(cx, b.x + 6, b.y + 13, 2.2, SKILLS[c.sk].col); fit(cx, c.n, b.x + 24, b.y + 11, 46, C.text, 10); bar(cx, b.x + 24, b.y + 20, 42, 5, c.hp / HP, c.hp < 1.5 ? C.red : C.teal, C.dark);
+        fit(cx, c.away ? 'u wroga' : SKILLS[c.sk].name, b.x + 24, b.y + 35, 46, c.away ? C.gold : C.dim, 8);
       }
-      const free = walka.spare(B.me); if (free) text(cx, `energia +${free}`, 312, 214, C.gold, 9, 'right');
+      const free = walka.spare(B.me); if (free) { text(cx, 'energia', 316, 160, C.gold, 8, 'right'); text(cx, '+' + free, 316, 171, C.gold, 10, 'right'); }
       // pociski i trafienia
-      const at = (mine, k) => [44 + walka.ROOMS.indexOf(k) * 77, mine ? 88 : 240];
-      for (const s of B.shots) if (s.t > 0) { const [x1, y1] = at(s.mine, s.aim), x0 = s.mine ? 116 : 206, y0 = s.mine ? 188 : 56, k = s.t / walka.FLY; rect(cx, x0 + (x1 - x0) * k - 3, y0 + (y1 - y0) * k - 3, 6, 6, WEAPONS[s.id].col); }
-      for (const f of B.fx) if (f.aim) {
-        const [x, y] = at(f.mine, f.aim), c = f.k === 'hit' ? C.red : f.k === 'miss' ? C.dim : blue;
-        for (let i = 0; i < 8; i++) { const a = i * 0.785, r = 6 + f.t * 40; rect(cx, x + Math.cos(a) * r - 2, y + 20 + Math.sin(a) * r - 2, 4, 4, c); }
-        if (f.k === 'miss') text(cx, 'unik', x, y + 4 - f.t * 14, C.text, 10, 'center');
-      }
+      drawShots(cx, B, ['me' + A.S.ship.kind, B.foe.kind], A.t); if (B.end && (B.me.hull <= 0 || B.foe.hull <= 0)) drawWreck(cx, B.me.hull <= 0, B.after ?? 0);
       if (B.end) { rect(cx, 0, 140, 320, 110, C.panel); wrap(cx, A.result, 18, 160, 284, C.text, 12, 18); }
-      else if (B.paused || B.log || B.sel !== null) {
-        const t = B.sel !== null ? 'dokąd? wskaż pomieszczenie na dole' : B.paused ? (B.t ? 'pauza: cel u góry, energia i ludzie na dole' : B.why === 'siege' ? 'walka o kolonię! wygraj, by ją odzyskać' : FOES[B.foe.kind].hint) : B.log;
-        rect(cx, 0, 139, 320, 16, B.paused || B.sel !== null ? C.gold : C.panel); fit(cx, t, 160, 147, 312, B.paused || B.sel !== null ? C.dark : C.gold, 10, 'center');
+      else if (B.paused || B.log || B.msg || B.vent || B.sel !== null) {
+        const t = B.msg ?? (B.vent ? 'śluza: wskaż swój pokój, by ją otworzyć lub zamknąć' : B.sel !== null ? 'dokąd? wskaż pokój, swój lub wroga' : B.paused ? (B.t ? 'pauza: cel u góry, energia i ludzie na dole' : B.why === 'siege' ? 'walka o kolonię! wygraj, by ją odzyskać' : FOES[B.foe.kind].hint) : B.log), lit = B.paused || B.vent || B.sel !== null;
+        rect(cx, 0, 135, 320, 15, lit ? C.gold : C.panel); fit(cx, t, 160, 142, 312, lit ? C.dark : C.gold, 10, 'center');
       }
     },
   },

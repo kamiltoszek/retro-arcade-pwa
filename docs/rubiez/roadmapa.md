@@ -83,6 +83,24 @@ Dziś Arcade nie pamięta stanu partii, a `reset()` jest wołane już przy wejś
 - [x] Eksport i import zapisu jako tekst, bo wyczyszczenie przeglądarki kasuje grę
 - [x] Balans na danych z rozgrywki
 
+## Faza 5: szlak, na którym coś się dzieje
+
+- [x] Ryzyko napadu rośnie z każdym lotem bez walki, a dwa puste loty z rzędu się nie zdarzają
+- [x] Mniejszy łup, żeby częstsze walki nie ułatwiły spłaty kredytu
+
+## Faza 6: statek od środka
+
+- [x] Przekrój obu statków: pokoje w kadłubie, drzwi, załoga chodząca między pokojami
+- [x] Abordaż w obie strony, walka wręcz, przejmowanie statków, nowy wróg: korsarz
+- [x] Miejsca na szlakach: pas asteroid, burza jonowa, mgławica; widoczne na mapie przed odlotem
+
+## Faza 7: strzały, uszkodzenia, próżnia
+
+- [x] Każda broń ma własny wygląd strzału, trafienia i dźwięk
+- [x] Uszkodzenia konkretnej broni i jej naprawa
+- [x] Śluzy: próżnia gasi pożar i wypędza intruzów, ale rani załogę
+- [x] Lazaret, piąty pokój: leczenie w trakcie walki
+
 ## Czego nie robimy
 
 Gry wieloosobowej, serwera, lotu 3D, lądowania na planetach ani ręcznego zarządzania koloniami. Kolonie rozwijają się przez handel, a nie przez osobne menu.
