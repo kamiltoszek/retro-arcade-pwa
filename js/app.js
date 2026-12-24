@@ -37,7 +37,7 @@ function resume() {
   const s = loadSave(def);
   if (!s || !game.resume) return false;
   const old = { ...opts };
-  for (const o of def.options) if (o.values.some(([v]) => v === s.o?.[o.key])) opts[o.key] = s.o[o.key];
+  for (const o of def.options) if (!o.look && o.values.some(([v]) => v === s.o?.[o.key])) opts[o.key] = s.o[o.key];
   try { if (game.resume()) return true; } catch { /* uszkodzone dane: zaczynamy od nowa */ }
   Object.assign(opts, old); return false;
 }
@@ -70,7 +70,8 @@ function route() {
   opts = loadOpts(d);
   $('actL').textContent = d.action ?? 'pauza';
   game = d.create({ options: opts, beep, buzz, over, score(n) { score = n; $('sc').textContent = n; },
-    save(v) { if (v) store.set(d.id + '.save', { v: d.saves, o: opts, d: v }); else store.del(d.id + '.save'); }, load: () => loadSave(d)?.d ?? null });
+    save(v) { if (v) store.set(d.id + '.save', { v: d.saves, o: opts, d: v }); else store.del(d.id + '.save'); }, load: () => loadSave(d)?.d ?? null,
+    label(i, t) { $('more').children[i].textContent = t; } });
   game.reset(); score = 0; $('sc').textContent = 0; state = 'ready'; size();
   show(d.title, d.help);
   if (!store.get(d.id + '.seen', false)) showHow();   // przy pierwszym wejściu instrukcja otwiera się sama

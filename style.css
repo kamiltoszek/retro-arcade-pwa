@@ -47,7 +47,7 @@ h1{margin:0;font-size:clamp(26px,9vw,40px);line-height:1.05;font-weight:400}
 /* Układ zależy od gry (pola dirs i more), strony można zamienić; wysokość jest stała, więc konsolka się nie zmienia. */
 .btns,.more{display:flex;align-items:center;gap:10px}
 .more{flex-direction:column}.more:empty{display:none}
-.more button{width:62px;height:62px;border-radius:50%;border:0;padding:0;background:radial-gradient(circle at 35% 30%,#7d848e,#4a5059 60%,#2b2f35);box-shadow:0 4px 0 #17191c,0 6px 12px #0006;color:#fff;font-size:10px;touch-action:none}
+.more button{width:62px;height:62px;border-radius:50%;border:0;padding:0;background:radial-gradient(circle at 35% 30%,#7d848e,#4a5059 60%,#2b2f35);box-shadow:0 4px 0 #17191c,0 6px 12px #0006;color:#fff;font-size:10px;line-height:1.2;white-space:pre-line;touch-action:none}
 .more button:active{transform:translateY(3px);box-shadow:0 1px 0 #17191c}
 .pad.swap{grid-template-columns:1fr auto;padding:4px 14px 0 6px}
 .pad.swap .btns{order:2;flex-direction:row-reverse}

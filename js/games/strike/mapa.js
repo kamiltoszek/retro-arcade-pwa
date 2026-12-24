@@ -14,6 +14,7 @@ const RECTS = [
 ];
 const M = Array.from({ length: MH }, () => Array(MW).fill('.'));
 for (const r of RECTS) { const [a, b, c, d, k] = r.split(' '); for (let y = +b; y <= +d; y++) for (let x = +a; x <= +c; x++) M[y][x] = k; }
+export const BOXES = RECTS.map(r => r.split(' ')).filter(r => r[4] !== '#').map(([a, b, c, d, k]) => ({ x0: a * T, y0: b * T, x1: (+c + 1) * T, y1: (+d + 1) * T, k }));   // kontenery i skrzynie w całości, do rysowania
 export const cell = (x, y) => M[y]?.[x] ?? '#';
 export const at = (x, y) => cell(Math.floor(x / T), Math.floor(y / T));
 export const tall = k => k === '#' || k === 'r' || k === 'b';

@@ -7,27 +7,31 @@ import { painter, shop, ROWS, rowAt, PLANS, W, H, TOP, BOT } from './strike/rysu
 const SHOP = 25, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const WHY = { eliminacja: 'cała ekipa wyeliminowana', czas: 'minął czas', wybuch: 'ładunek wybuchł', rozbrojony: 'ładunek rozbrojony' };
 
+const RELOAD = 'prze-\nładuj', USE = { plant: 'podłóż', defuse: 'rozbrój' };
+
 export default {
   id: 'strike', title: 'TACTICAL STRIKE', tagline: 'ładunek, 4 na 4',
   help: 'trzymaj A: celujesz w rywala i strzelasz, a gałką robisz uniki. stojąc, trafiasz celniej. mecz do 5 rund',
-  touch: 'aim', action: 'strzał', more: ['granat', 'użyj'], saves: 1,
-  options: [{ key: 'foe', label: 'Rywale', def: 1, values: [[0, 'rekruci'], [1, 'zawodowcy'], [2, 'elita']] }],
+  touch: 'aim', action: 'strzał', more: ['granat', RELOAD], saves: 1,
+  options: [
+    { key: 'foe', label: 'Rywale', def: 1, values: [[0, 'rekruci'], [1, 'zawodowcy'], [2, 'elita']] },
+    { key: 'pora', label: 'Pora dnia', def: 0, live: true, look: true, values: [[0, 'dzień'], [1, 'noc']] }],
   bestKey: o => String(o.foe),
   icon: ['.....##.....', '.....##.....', '...######...', '..#..##..#..', '.#........#.', '###..##..###', '###..##..###', '.#........#.', '..#..##..#..', '...######...', '.....##.....', '.....##.....'],
   // Instrukcja: [tło, prostokąty 'x y w h kolor' na polu 16×16, opis]. Kształty jak w grze.
   legend: [
-    ['#a8a08c', '7 1 2 5 #1b1c22,3 5 9 7 #2f86b0,5 5 5 5 #e6cfa0,6 6 3 3 #2f86b0,1 2 3 1 #ffffff,1 2 1 3 #ffffff,12 2 3 1 #ffffff,14 2 1 3 #ffffff', 'ty. trzymaj A: celuje i strzela, gałka robi uniki'],
-    ['#a8a08c', '7 10 2 5 #1b1c22,3 4 9 7 #c4452f,5 4 5 5 #3a2320,6 5 3 3 #c4452f', 'rywal patrzy tam, gdzie broń. zajdź go od tyłu'],
+    ['#bdb49e', '7 0 2 5 #15171c,2 5 12 6 #2f7fb0,4 8 8 5 #24384a,5 5 6 6 #4fa3cf,6 9 3 1 #8fd0ee', 'ty. trzymaj A: celuje i strzela, gałka robi uniki'],
+    ['#bdb49e', '7 11 2 5 #15171c,2 5 12 6 #b5492f,4 3 8 5 #3b2a25,5 5 6 6 #8a3323,6 9 4 2 #1a1416', 'rywal patrzy tam, gdzie broń. zajdź go od tyłu'],
     ['#2c2f3a', '6 1 4 1 #ffc94d,3 3 1 3 #ffc94d,12 3 1 3 #ffc94d,2 7 1 3 #ffc94d,13 7 1 3 #ffc94d,6 13 4 1 #ffc94d,6 6 4 3 #ffc94d', 'hałas za ścianą. lekko wychylona gałka: cichy krok'],
-    ['#a8a08c', '1 1 14 1 #e0b040,1 14 14 1 #e0b040,1 1 1 14 #e0b040,14 1 1 14 #e0b040,4 6 8 5 #2a1c1a,5 7 6 3 #d8573f', 'atak: w polu A lub B trzymaj „użyj”, by podłożyć'],
-    ['#a8a08c', '4 8 8 5 #2a1c1a,5 9 6 3 #d8573f,1 2 14 4 #14161c,2 3 8 2 #7fc4d8', 'obrona: przy ładunku trzymaj „użyj”, by rozbroić'],
-    ['#a8a08c', '1 2 8 8 #d6d3c8,6 5 9 9 #e4e1d6,3 8 7 7 #c4c1b6', 'granat: dym zasłania widok, huk ogłusza rywali'],
-    ['#a8a08c', '0 2 7 12 #a34a35,2 2 1 9 #c2614a,0 11 7 3 #7c3425,8 5 8 8 #9a7440,9 6 6 1 #bd9455,8 11 8 2 #6b4e28', 'kontener zasłania widok, skrzynia tylko część kul'],
+    ['#bdb49e', '1 1 14 1 #e3a92c,1 14 14 1 #e3a92c,1 1 1 14 #e3a92c,14 1 1 14 #e3a92c,3 5 10 6 #26221f,4 6 2 4 #c8432f,7 6 2 4 #c8432f,10 6 2 3 #ffe38a', 'atak: w polu A lub B przytrzymaj „podłóż”'],
+    ['#bdb49e', '3 8 10 6 #26221f,4 9 2 4 #c8432f,7 9 2 4 #c8432f,10 9 2 3 #ffe38a,1 2 14 4 #12151c,2 3 8 2 #7fc4d8', 'obrona: przy ładunku przytrzymaj „rozbrój”'],
+    ['#bdb49e', '1 2 8 8 #cfccc0,6 5 9 9 #f3f0e6,3 8 7 7 #e6e3d8', 'granat: dym zasłania widok, huk ogłusza rywali'],
+    ['#bdb49e', '0 1 7 11 #b9502f,1 2 5 1 #d06a45,1 4 5 1 #d06a45,1 6 5 1 #d06a45,1 8 5 1 #d06a45,0 12 7 3 #7d3019,8 5 8 7 #c99f60,8 5 2 7 #dcb67a,14 5 2 7 #dcb67a,8 12 8 2 #805c2e', 'kontener zasłania widok, skrzynia tylko część kul'],
   ],
 
   create(api) {
     const paint = painter();
-    let S, R, scr, sel, left, was, lock, note, noteT, cam, endT, base, wasPoint;
+    let S, R, scr, sel, left, was, lock, note, noteT, cam, endT, base, wasPoint, label = RELOAD;
 
     const cash = (t, i, n) => { S.cash[t][i] = clamp(S.cash[t][i] + n, 0, MONEY.max); };
     const add = n => { S.pts += n; api.score(S.pts); };
@@ -140,16 +144,20 @@ export default {
         else if (A && !was.a && !lock) buy(ROWS[sel]);
         was = { a: A, b: B, c: C }; wasPoint = !!p;
         if (scr === 'shop' && (left -= dt) <= 0) begin();
+        relabel();
         return;
       }
       R.update(dt, { x: input.x, y: input.y, fire: A && !lock, nade: B, wasNade: was.b, use: C, wasUse: was.c });
       was = { a: A, b: B, c: C }; wasPoint = !!p;
       const to = aimCam(), k = Math.min(1, dt * 7); cam.x += (to.x - cam.x) * k; cam.y += (to.y - cam.y) * k;
-      if (R.end && (endT -= dt) <= 0) settle();
+      if (R.end && (endT -= dt) <= 0 && settle()) return;
+      relabel();
     }
+    // Drugi przycisk przeładowuje, a przy celu lub ładunku zmienia się w „podłóż” albo „rozbrój”.
+    function relabel() { const k = scr === 'run' && USE[R.canUse(R.me)] || RELOAD; if (k !== label) api.label(1, label = k); }
     function tip() {
       const m = R.me, b = R.bomb; if (R.end || m.hp <= 0 || b.user === m) return '';
-      const k = R.canUse(m); if (k) return k === 'plant' ? 'trzymaj „użyj”: podłóż' : 'trzymaj „użyj”: rozbrój';
+      const k = R.canUse(m); if (k) return k === 'plant' ? 'przytrzymaj „podłóż”' : 'przytrzymaj „rozbrój”';
       if (m.mag <= 0 && m.res <= 0) return 'brak nabojów';
       return b.st === 'carry' && b.by === m && R.left < 25 && !siteAt(m.x, m.y) ? 'nieś ładunek do A albo B' : '';
     }
@@ -157,7 +165,7 @@ export default {
       cx.save(); cx.scale(w / 320, w / 320);
       cx.fillStyle = '#14161c'; cx.fillRect(0, 0, 320, 404);              // wysokość ekranu bywa o ułamek piksela większa
       if (scr === 'shop') shop(cx, S, S.kits[0][0], S.cash[0][0], sel, left, S.plan);
-      else paint.round(cx, R, S, cam, tip(), note);
+      else paint.round(cx, R, S, cam, tip(), note, api.options.pora);
       cx.restore();
     }
     return { reset, update, draw, press, resume };

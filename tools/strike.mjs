@@ -1,7 +1,7 @@
 // Test zasad Tactical Strike: node tools/strike.mjs. Mapa, sklep, ładunek, strzały i całe mecze samych botów.
 let seed = 11;
 Math.random = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-const fake = () => new Proxy({ measureText: t => ({ width: String(t).length * 7 }) }, { get: (o, k) => k in o ? o[k] : () => {}, set: (o, k, v) => { o[k] = v; return true; } });
+const fake = () => new Proxy({ measureText: t => ({ width: String(t).length * 7 }), createRadialGradient: () => ({ addColorStop() {} }) }, { get: (o, k) => k in o ? o[k] : () => {}, set: (o, k, v) => { o[k] = v; return true; } });
 globalThis.document = { createElement: () => ({ getContext: fake }) };
 const M = await import('../js/games/strike/mapa.js'), D = await import('../js/games/strike/dane.js'), { newRound, far } = await import('../js/games/strike/walka.js'), { default: game } = await import('../js/games/strike.js');
 let bad = 0; const ok = (v, m) => { if (!v) { bad++; console.error('BŁĄD: ' + m); } };
@@ -49,6 +49,13 @@ ok(!M.SPAWN.att.some(a => M.SPAWN.def.some(d => M.sees(a, d, [], 999))), 'ekipy 
   ok(me.y > y + 15 && worst < 0.2 && e.hp < 9999, 'uniki z trzymanym A: idzie w dół, celuje i trafia w górę');
   for (let t = 0; t < 0.8; t += 1 / 60) R.update(1 / 60, { x: 0, y: 1 }); ok(off() > 2, 'po puszczeniu A postać patrzy tam, gdzie idzie');
 }
+/* przycisk C: przeładowuje, a w polu celu podkłada ładunek */
+{
+  const R = round(), me = R.me; Object.assign(me, { mag: 3 }); R.update(1 / 60, { ...IDLE, use: true });
+  ok(me.rel > 0, 'C poza celem przeładowuje'); for (let t = 0; t < 3; t += 1 / 60) R.update(1 / 60, IDLE); ok(me.mag === D.GUNS[me.w].mag, 'magazynek pełny po przeładowaniu');
+}
+/* lampy stoją na wolnych polach */
+{ const { LAMPS } = await import('../js/games/strike/bryly.js'); for (const [x, y] of LAMPS) ok(M.at(x, y) === '.', `lampa ${x},${y} w przeszkodzie`); }
 /* boty same kończą rundy, oba cele i obie strony wygrywają */
 const wins = [0, 0], why = {}; let stuck = 0, planted = 0;
 for (let n = 0; n < 200; n++) {
@@ -65,7 +72,7 @@ console.log(`rundy botów: atak ${wins[0]}, obrona ${wins[1]}, podłożenia ${pl
 
 /* sklep przez przyciski i zapis */
 {
-  let saved = null, over = 0; const api = { options: { foe: 1 }, beep() {}, buzz() {}, score() {}, over() { over++; }, save(v) { saved = JSON.stringify(v); }, load: () => saved && JSON.parse(saved) };
+  let saved = null, over = 0; const api = { options: { foe: 1 }, beep() {}, buzz() {}, score() {}, over() { over++; }, label() {}, save(v) { saved = JSON.stringify(v); }, load: () => saved && JSON.parse(saved) };
   const g = game.create(api), I = { x: 0, y: 0, action: false, b: false, c: false, point: null }; g.reset(); ok(!saved, 'reset nie zapisuje');
   for (let t = 0; t < 900 && !over; t += 1 / 60) { g.update(1 / 60, I); if (saved && Math.random() < 0.0005) ok(g.resume(), 'resume przyjmuje zapis'); }
   ok(saved, 'mecz zapisuje się między rundami');

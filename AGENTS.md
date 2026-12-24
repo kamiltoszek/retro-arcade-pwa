@@ -14,7 +14,7 @@ Interfejs, komentarze i commity są po polsku, z pełnymi znakami diakrytycznymi
 | `js/px.js` | `digits()`: cyfry 3×5 rysowane na canvasie |
 | `js/games/rubiez/` | Moduły Rubieży: dane, zasady, walka, zdarzenia, ekrany. Plany faz: `docs/rubiez/` |
 | `js/games/kregi/` | Moduły Kręgów: dane, bitwa (`pole.js`), kampania (`gmina.js`), rysunki, ekrany. Tekst i przyciski biorą z `rubiez/ui.js`. Plany faz: `docs/kregi/` |
-| `js/games/strike/` | Moduły Tactical Strike: dane i ceny, mapa z widocznością i szukaniem drogi, runda z botami (`walka.js`), rysunki ze sklepem. Napisy biorą z `rubiez/ui.js` |
+| `js/games/strike/` | Moduły Tactical Strike: dane i ceny, mapa z widocznością i szukaniem drogi, runda z botami (`walka.js`), pole walki z perspektywą, dniem i nocą (`bryly.js`), paski i sklep (`rysunki.js`) |
 | `tools/smoke.mjs` | Test wszystkich gier bez przeglądarki |
 | `tools/rubiez.mjs` | Test zasad Rubieży; uruchamiaj po każdej zmianie w tej grze |
 | `tools/kregi.mjs` | Test zasad Kręgów i całych kampanii przez przyciski; uruchamiaj po każdej zmianie w tej grze i w `rubiez/ui.js` |
@@ -35,14 +35,14 @@ Moduł eksportuje domyślnie obiekt:
 | `dirs: 'x'` | Tylko lewo/prawo: dwa duże przyciski albo gałka pozioma |
 | `action` | Podpis przycisku A; `null` usuwa go i środkuje kierunki |
 | `more: ['turbo', 'hamuj']` | Do dwóch dodatkowych przycisków: `input.b`, `input.c` (klawisze X, C). Podpis do ok. 5 liter |
-| `options` | `[{ key, label, def, values: [[wartość, podpis]], live? }]`; `live` pozwala zmieniać w pauzie |
+| `options` | `[{ key, label, def, values: [[wartość, podpis]], live? }]`; `live` pozwala zmieniać w pauzie. `look: true` oznacza sam wygląd: bez osobnego rekordu, a wczytany zapis jej nie zmienia |
 | `bestKey(o)` | Klucz rekordu, zwykle poziom trudności. Zmień go, gdy trudność zmieni się tak, że stare rekordy nie mają sensu |
 | `icon` | 12 wierszy po 12 znaków, `#` to piksel |
 | `legend` | Instrukcja, najwyżej 7 pozycji: `[tło, 'x y w h kolor,…' na polu 16×16, opis]`. Opis do ok. 50 znaków |
 | `saves` | Numer wersji zapisu partii. Powłoka pokazuje wtedy „kontynuuj / nowa gra”, a gra musi mieć `resume()`. Opcjonalne `migrate(dane, wersja)` podnosi stary zapis |
 | `create(api)` | Zwraca `{ reset, update(dt, input), draw(cx, W), press?(x, y), optionChanged?(key, old), resume?() }` |
 
-- `api`: `options` (żywy obiekt, czytaj na bieżąco), `score(n)` (ustawia wynik, nie dodaje), `over(win?)`, `beep(od, do, ms, typ, głośność)`, `buzz(nazwa)`. Nazwy wibracji: `tap turn hit pick place warn level hurt`; `over` i `record` wysyła powłoka.
+- `api`: `options` (żywy obiekt, czytaj na bieżąco), `score(n)` (ustawia wynik, nie dodaje), `over(win?)`, `beep(od, do, ms, typ, głośność)`, `buzz(nazwa)`, `label(i, tekst)` (zmienia podpis przycisku z `more` w trakcie gry). Nazwy wibracji: `tap turn hit pick place warn level hurt`; `over` i `record` wysyła powłoka.
 - Zapis partii: `api.save(dane)` (JSON, `null` kasuje) i `api.load()` (dane albo `null`). `resume()` wczytuje stan, ustawia wynik i zwraca `true`. `reset()` nie może zapisywać, bo powłoka woła je już przy wejściu do gry. Po `over` zapis kasuje powłoka. Ona też daje przyciski „kopiuj zapis” i „wklej zapis”.
 - `input`: `x`, `y` od −1 do 1 (gałka płynnie, reszta −1/0/1), `up/down/left/right`, `action`, `b`, `c`, `point {x, y}` od 0 do 1 albo `null`, `takeDrag()` (przesunięcie od ostatniego odczytu, ułamek szerokości ekranu).
 - `dt` jest w sekundach, najwyżej 0,05. Przyciski to stan, nie zdarzenie: naciśnięcie wykrywaj sam (`input.action && !wasA`).

@@ -12,7 +12,8 @@ Math.random = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (
 
 // Atrapa canvasu: każda metoda sprawdza, czy dostała poprawne liczby.
 let drawn = 0;
-const fakeCanvas = () => new Proxy({ measureText: t => ({ width: String(t).length * 7 }) }, {
+const gradient = (...a) => { if (!a.every(Number.isFinite)) throw Error(`gradient(${a}) dostał złą wartość`); return { addColorStop(k, c) { if (!(k >= 0 && k <= 1) || /NaN|undefined/.test(c)) throw Error(`addColorStop(${k}, ${c})`); } }; };
+const fakeCanvas = () => new Proxy({ measureText: t => ({ width: String(t).length * 7 }), createRadialGradient: gradient, createLinearGradient: gradient }, {
   get: (o, k) => k in o ? o[k] : (...a) => { drawn++; if (a.some(v => v === undefined || (typeof v === 'number' && !Number.isFinite(v)))) throw Error(`${String(k)}(${a.map(String)}) dostało złą wartość`); },
   set: (o, k, v) => { if (typeof v === 'string' && /NaN|undefined/.test(v) || v === undefined) throw Error(`${String(k)} = ${v}`); o[k] = v; return true; },
 });
@@ -62,7 +63,8 @@ function play(g, options, mode) {
     options, beep(...a) { if (a.slice(0, 3).some(v => v !== undefined && !(v > 0))) throw Error(`beep(${a}): częstotliwości i czas muszą być dodatnie`); },
     buzz(k) { if (!buzzes.has(k)) throw Error(`nieznana wibracja: ${k}`); }, over() { over++; },
     score(n) { if (!Number.isFinite(n) || n < 0) throw Error(`zły wynik: ${n}`); score = n; },
-    save(v) { saved = v && JSON.stringify(v); }, load: () => saved && JSON.parse(saved),   // przez JSON, jak w localStorage
+    save(v) { saved = v && JSON.stringify(v); }, load: () => saved && JSON.parse(saved),
+    label(i, t) { if (!(i < g.more?.length) || typeof t !== 'string') throw Error(`label(${i}, ${t})`); },   // zapis przez JSON, jak w localStorage
   };
   const input = { x: 0, y: 0, up: false, down: false, left: false, right: false, action: false, b: false, c: false, point: null, takeDrag() { const d = moved; moved = 0; return d; } };
   const cx = fakeCanvas(), game = g.create(api);
@@ -103,7 +105,8 @@ for (const g of picked) {
     const key = g.bestKey?.(options); if (typeof key !== 'string') fail(g.id, 'bestKey musi zwracać napis'); keys.add(key);
     for (const mode of ['losowo', 'bez ruchu']) { const r = play(g, { ...options }, mode); ended += r.games; best = Math.max(best, r.best); }
   }
-  if (keys.size !== sets.length) fail(g.id, 'różne opcje mają ten sam klucz rekordu');
+  const rules = combos((g.options ?? []).filter(o => !o.look)).length;   // opcje samego wyglądu nie mają osobnych rekordów
+  if (keys.size !== rules) fail(g.id, 'różne opcje mają ten sam klucz rekordu');
   // Długie gry z zapisem nie muszą się skończyć w tym czasie; koniec partii sprawdza ich własny test.
   if (!ended && !g.saves) fail(g.id, 'żadna partia się nie skończyła');
   console.log(`${errors.length > before ? 'BŁĄD' : 'ok  '} ${g.id.padEnd(9)} zestawów opcji: ${sets.length}, skończonych partii: ${ended}, najlepszy wynik: ${best}, ${((performance.now() - start) / 1000).toFixed(1)} s`);
