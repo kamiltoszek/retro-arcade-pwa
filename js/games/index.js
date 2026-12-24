@@ -9,4 +9,5 @@ import resoraki from './resoraki.js';
 import kopanina from './kopanina.js';
 import rubiez from './rubiez.js';
 import kregi from './kregi.js';
-export default [snake, nurt, alien, kret, latarnik, cegly, resoraki, kopanina, rubiez, kregi];
+import strike from './strike.js';
+export default [snake, nurt, alien, kret, latarnik, cegly, resoraki, kopanina, rubiez, kregi, strike];

@@ -12,6 +12,7 @@ Zbiór małych gier retro w jednej kieszonkowej konsolce. Statyczne pliki, zero 
 - **Kopanina**: mecz na orliku z bandami, bez autów. A strzela (dłużej to mocniej), drugi przycisk podaje, a po strzale można podkręcić piłkę. Remis rozstrzyga złoty gol.
 - **Rubież**: kosmiczny handlarz z kredytem na karku. Handluj, przyjmuj zlecenia, zbieraj załogę i broń się w walce z aktywną pauzą: widzisz oba statki od środka, gasisz pożary i wysyłasz ludzi na abordaż. Kolonie rosną od twoich dostaw, a zaniedbane podupadają. Cel: spłacić dług, zbudować ośrodki i pokonać Króla Wraków. Gra zapisuje się w każdym porcie, a zapis można skopiować na inne urządzenie. Plany: [roadmapa](docs/rubiez/roadmapa.md).
 - **Kręgi**: taktyka turowa. Obcy sieją się w zbożu, a gminy broni czworo ochotników. Kryj się za osłonami, zachodź z boku, czuwaj, urządzaj zasadzki w łanie i uważaj na ogień, bo idzie po polu. Co noc wybierasz, której wsi pomóc: każda daje coś innego, a mgła, deszcz, susza i pełnia zmieniają bitwę; polegli nie wracają. Z awansem wybierasz talent, a ciężka rana zostawia bliznę. Cel: zebrać trop i zabić siewcę w mateczniku. Gra zapisuje się po każdym ruchu.
+- **Tactical Strike**: drużynowa strzelanka z góry, 4 na 4 z botami. Atakujący podkładają ładunek w A albo B, obrońcy pilnują celów i rozbrajają. Stój, żeby strzelać celnie, słuchaj kroków za ścianą i zachodź rywali od tyłu, bo widzą tylko przed sobą. Za wygrane i trafienia kupujesz broń, kamizelkę i granaty. Po śmierci przejmujesz kolegę. Mecz do 5 rund, zapis między rundami.
 
 ## Uruchomienie
 
