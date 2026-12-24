@@ -1,5 +1,5 @@
 // Po każdej zmianie plików podbij wersję.
-const PREFIX = 'retro-arcade-', CACHE = PREFIX + 'v22';
+const PREFIX = 'retro-arcade-', CACHE = PREFIX + 'v23';
 const ASSETS = ['./', 'index.html', 'style.css', 'manifest.webmanifest',
   'js/app.js', 'js/sound.js', 'js/haptics.js', 'js/games/index.js', 'js/games/snake.js', 'js/games/nurt.js', 'js/games/alien.js', 'js/games/kret.js', 'js/games/latarnik.js', 'js/games/cegly.js', 'js/games/resoraki.js', 'js/games/kopanina.js', 'js/games/rubiez.js',
   'js/games/rubiez/dane.js', 'js/games/rubiez/swiat.js', 'js/games/rubiez/walka.js', 'js/games/rubiez/przekroj.js', 'js/games/rubiez/zdarzenia.js', 'js/games/rubiez/ui.js', 'js/games/rubiez/ekrany.js', 'js/px.js',
