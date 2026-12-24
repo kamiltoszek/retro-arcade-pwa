@@ -9,14 +9,14 @@ const WHY = { eliminacja: 'cała ekipa wyeliminowana', czas: 'minął czas', wyb
 
 export default {
   id: 'strike', title: 'TACTICAL STRIKE', tagline: 'ładunek, 4 na 4',
-  help: 'stój, żeby strzelać celnie. A strzela i trzyma kierunek. mecz do 5 rund, po czwartej zamiana stron',
+  help: 'trzymaj A: celujesz w rywala i strzelasz, a gałką robisz uniki. stojąc, trafiasz celniej. mecz do 5 rund',
   touch: 'aim', action: 'strzał', more: ['granat', 'użyj'], saves: 1,
   options: [{ key: 'foe', label: 'Rywale', def: 1, values: [[0, 'rekruci'], [1, 'zawodowcy'], [2, 'elita']] }],
   bestKey: o => String(o.foe),
   icon: ['.....##.....', '.....##.....', '...######...', '..#..##..#..', '.#........#.', '###..##..###', '###..##..###', '.#........#.', '..#..##..#..', '...######...', '.....##.....', '.....##.....'],
   // Instrukcja: [tło, prostokąty 'x y w h kolor' na polu 16×16, opis]. Kształty jak w grze.
   legend: [
-    ['#a8a08c', '7 1 2 5 #1b1c22,3 5 9 7 #2f86b0,5 5 5 5 #e6cfa0,6 6 3 3 #2f86b0,1 2 3 1 #ffffff,1 2 1 3 #ffffff,12 2 3 1 #ffffff,14 2 1 3 #ffffff', 'ty. stój, by strzelać celnie. A trzyma kierunek'],
+    ['#a8a08c', '7 1 2 5 #1b1c22,3 5 9 7 #2f86b0,5 5 5 5 #e6cfa0,6 6 3 3 #2f86b0,1 2 3 1 #ffffff,1 2 1 3 #ffffff,12 2 3 1 #ffffff,14 2 1 3 #ffffff', 'ty. trzymaj A: celuje i strzela, gałka robi uniki'],
     ['#a8a08c', '7 10 2 5 #1b1c22,3 4 9 7 #c4452f,5 4 5 5 #3a2320,6 5 3 3 #c4452f', 'rywal patrzy tam, gdzie broń. zajdź go od tyłu'],
     ['#2c2f3a', '6 1 4 1 #ffc94d,3 3 1 3 #ffc94d,12 3 1 3 #ffc94d,2 7 1 3 #ffc94d,13 7 1 3 #ffc94d,6 13 4 1 #ffc94d,6 6 4 3 #ffc94d', 'hałas za ścianą. lekko wychylona gałka: cichy krok'],
     ['#a8a08c', '1 1 14 1 #e0b040,1 14 14 1 #e0b040,1 1 1 14 #e0b040,14 1 1 14 #e0b040,4 6 8 5 #2a1c1a,5 7 6 3 #d8573f', 'atak: w polu A lub B trzymaj „użyj”, by podłożyć'],
@@ -132,8 +132,8 @@ export default {
       return { x: clamp(x - W / 2, 0, MW * T - W), y: clamp(y - TOP - vh / 2, -TOP, MH * T - H + BOT) };
     }
     function update(dt, input) {
-      const A = !!input.action, B = !!input.b, C = !!input.c, p = input.point;
-      if (lock && !A && !p) lock = false;
+      const A = !!input.action, B = !!input.b, C = !!input.c, p = input.point;                      // palec wybiera tylko w sklepie, w rundzie nic nie robi
+      if (lock && !A) lock = false;
       if ((noteT -= dt) <= 0) note = null;
       if (scr === 'shop') {
         if (p && !wasPoint) { const x = p.x * 320, y = p.y * 400, i = ROWS.findIndex((_, k) => { const r = rowAt(k); return x >= r.x && x <= r.x + r.w && y >= r.y - 1 && y <= r.y + r.h + 1; }); if (i >= 0) { sel = i; buy(ROWS[i]); } }
@@ -142,7 +142,7 @@ export default {
         if (scr === 'shop' && (left -= dt) <= 0) begin();
         return;
       }
-      R.update(dt, { x: input.x, y: input.y, fire: A && !lock, point: p && !lock ? { x: cam.x + p.x * W, y: cam.y + p.y * H } : null, nade: B, wasNade: was.b, use: C, wasUse: was.c });
+      R.update(dt, { x: input.x, y: input.y, fire: A && !lock, nade: B, wasNade: was.b, use: C, wasUse: was.c });
       was = { a: A, b: B, c: C }; wasPoint = !!p;
       const to = aimCam(), k = Math.min(1, dt * 7); cam.x += (to.x - cam.x) * k; cam.y += (to.y - cam.y) * k;
       if (R.end && (endT -= dt) <= 0) settle();

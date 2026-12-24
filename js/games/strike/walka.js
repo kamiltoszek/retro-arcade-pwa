@@ -13,7 +13,7 @@ const shuffle = l => l.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).
 export function newRound({ foe, att, plan, kits, on }) {
   const men = [], shots = [], nades = [], smokes = [], rings = [], bits = [], marks = [];
   const bomb = { st: 'carry', by: null, x: 0, y: 0, left: FUSE, prog: 0, user: null };
-  const R = { men, shots, nades, smokes, rings, bits, marks, bomb, me: null, left: ROUND, time: 0, end: null, swap: 0, att, hitT: 0, hurtA: null, hurtT: 0 };
+  const R = { men, shots, nades, smokes, rings, bits, marks, bomb, me: null, left: ROUND, time: 0, end: null, swap: 0, att, hitT: 0, hurtA: null, hurtT: 0, aim: null, hold: 0 };
   const alert = [null, null];                                   // gdzie ekipa ostatnio widziała rywala
 
   /* ---------- przygotowanie ---------- */
@@ -137,16 +137,19 @@ export function newRound({ foe, att, plan, kits, on }) {
     const useK = c.use && canUse(m);
     if (c.use && !c.wasUse && !useK) reload(m);
     if (useK) { use(m, dt); return; }
-    const d = Math.hypot(c.x, c.y), firing = c.fire || c.point;
-    if (c.point) spin(m, Math.atan2(c.point.y - m.y, c.point.x - m.x), 22, dt);
-    else if (c.fire) {
-      // Pomoc w celowaniu: dociąga do rywala blisko linii strzału i trzyma się go podczas serii.
-      let best = null, top = 0.55;
-      for (const e of men) if (e.t !== m.t && e.hp > 0) { const k = Math.abs(turnTo(m.a, Math.atan2(e.y - m.y, e.x - m.x))) + far(e, m) / 900; if (k < top && sees(m, e, smokes)) { top = k; best = e; } }
-      if (best) spin(m, Math.atan2(best.y - m.y, best.x - m.x), 7, dt);
-    } else if (d > 0.1) spin(m, Math.atan2(c.y, c.x), 14, dt);
-    if (d > 0) move(m, c.x / Math.max(1, d), c.y / Math.max(1, d), firing ? RUN * 0.6 : RUN, dt);
-    if (firing) fire(m);
+    const d = Math.hypot(c.x, c.y), dir = e => Math.atan2(e.y - m.y, e.x - m.x);
+    // Trzymane A namierza widocznego rywala, także za plecami, i trzyma go do końca serii. Gałka robi wtedy uniki, nie obraca.
+    const inSight = e => e.hp > 0 && Math.abs(e.x - m.x) < 88 && Math.abs(e.y - m.y) < 96 && sees(m, e, smokes);
+    if (c.fire) {
+      if (R.aim && !inSight(R.aim)) R.aim = null;
+      if (!R.aim) { let top = 1e9; for (const e of men) if (e.t !== m.t && inSight(e)) { const k = far(e, m) + Math.abs(turnTo(m.a, dir(e))) * 30; if (k < top) { top = k; R.aim = e; } } }
+      R.hold = 0.35;
+    } else if ((R.hold -= dt) <= 0) R.aim = null;                                 // chwila zapasu, żeby strzelanie pojedyncze nie obracało między strzałami
+    let ready = true;
+    if (R.aim && inSight(R.aim)) ready = spin(m, dir(R.aim), 10, dt) < 0.3;       // zanim się obróci, nie marnuje naboi
+    else if (R.hold <= 0 && d > 0.1) spin(m, Math.atan2(c.y, c.x), 14, dt);
+    if (d > 0) move(m, c.x / Math.max(1, d), c.y / Math.max(1, d), c.fire ? RUN * 0.6 : RUN, dt);
+    if (c.fire && ready) fire(m);
     if (c.nade && !c.wasNade) toss(m);
   }
 
@@ -259,7 +262,7 @@ export function newRound({ foe, att, plan, kits, on }) {
     if (R.end) return;
     if (R.me.hp <= 0 && (R.swap -= dt) <= 0) {
       const l = alive(0).sort((a, b) => far(a, R.me) - far(b, R.me));
-      if (l.length) { R.me = l[0]; on('swap', l[0]); }
+      if (l.length) { R.me = l[0]; R.aim = null; R.hold = 0; on('swap', l[0]); }
     }
     if (bomb.st === 'set') {
       const was = bomb.left; bomb.left -= dt;

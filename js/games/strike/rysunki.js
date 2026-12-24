@@ -83,6 +83,7 @@ export function painter() {
     for (const n of R.nades) if (n.t === 0 || sees(me, n, R.smokes)) { const z = Math.sin(Math.min(1, n.age / 0.6) * Math.PI) * 9; px(n.x - ox - 1, n.y - oy, 3, 1, '#00000066'); px(n.x - ox - 1, n.y - oy - 2 - z, 3, 4, n.kind === 'dym' ? '#8a9a6a' : '#e9e2cf'); }
     for (const r of R.rings) if (r.t && r.age > 0 && !(r.t === 1 && sees(me, r, R.smokes)) && Math.hypot(r.x - me.x, r.y - me.y) < 150) for (const q of [3, 8]) for (let a = 0; a < 6.28; a += 0.45) px(r.x - ox + Math.cos(a) * (q + r.age * 6), r.y - oy + Math.sin(a) * (q + r.age * 6), 1, 1, '#ffc94d');
     for (const q of R.bits) px(q.x - ox, q.y - oy, 2, 2, q.c);
+    if (R.aim?.hp > 0 && !dead && sees(me, R.aim, R.smokes)) { const x = Math.round(R.aim.x) - ox, y = Math.round(R.aim.y) - oy; for (const s of [-1, 1]) { px(x + s * 8 - 1, y - 2, 2, 5, '#ff5a44'); px(x - 2, y + s * 8 - 1, 5, 2, '#ff5a44'); } }   // namierzony rywal
     const mx = Math.round(me.x) - ox, my = Math.round(me.y) - oy;
     if (!dead) {
       if (b.user === me) meter(mx, my - 14, b.prog, '#7fc4d8'); else if (me.rel > 0) meter(mx, my - 14, 1 - me.rel / GUNS[me.w].reload, '#e9e2cf');

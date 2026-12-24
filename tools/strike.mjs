@@ -40,6 +40,15 @@ ok(!M.SPAWN.att.some(a => M.SPAWN.def.some(d => M.sees(a, d, [], 999))), 'ekipy 
   for (let t = 0; t < 3 && e.hp > 0; t += 1 / 60) R.update(1 / 60, { ...IDLE, fire: true });
   ok(e.hp <= 0, 'seria z bliska zabija');
 }
+/* namierzanie: ucieczka z trzymanym A nie obraca tyłem do rywala, puszczone A oddaje kierunek gałce */
+{
+  const R = round(), e = R.men[4], me = R.me; only(R); for (const m of R.men) if (m.t && m !== e) { m.x = 285; m.y = 325; m.stun = 999; }
+  Object.assign(me, { x: 145, y: 235, a: Math.PI / 2 }); Object.assign(e, { x: 145, y: 195, stun: 999, hp: 9999 });
+  const off = () => Math.abs(Math.atan2(Math.sin(me.a - Math.atan2(e.y - me.y, e.x - me.x)), Math.cos(me.a - Math.atan2(e.y - me.y, e.x - me.x)))), y = me.y;
+  let worst = 0; for (let t = 0; t < 1.2; t += 1 / 60) { R.update(1 / 60, { x: 0.3, y: 1, fire: true }); if (t > 0.5) worst = Math.max(worst, off()); }
+  ok(me.y > y + 15 && worst < 0.2 && e.hp < 9999, 'uniki z trzymanym A: idzie w dół, celuje i trafia w górę');
+  for (let t = 0; t < 0.8; t += 1 / 60) R.update(1 / 60, { x: 0, y: 1 }); ok(off() > 2, 'po puszczeniu A postać patrzy tam, gdzie idzie');
+}
 /* boty same kończą rundy, oba cele i obie strony wygrywają */
 const wins = [0, 0], why = {}; let stuck = 0, planted = 0;
 for (let n = 0; n < 200; n++) {
