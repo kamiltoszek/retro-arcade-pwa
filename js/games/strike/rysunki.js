@@ -3,7 +3,7 @@ import { GUNS, VEST, NADE, MAX_NADES, HALF } from './dane.js';
 import { SITES } from './mapa.js';
 import { field, box, circle } from './bryly.js';
 
-export const W = 160, H = 200, TOP = 20, BOT = 20;                          // TOP i BOT: miejsce na paski, w jednostkach świata
+export const W = 160, H = 200, BAR = 20;                                    // BAR: miejsce na paski u góry i na dole, w jednostkach świata
 const C = { bg: '#12151ce0', ink: '#f2ecda', dim: '#a8a38f', off: '#3a4050', us: '#6fc0e8', them: '#f0705a', gold: '#ffc94d', green: '#7fbf6a', armor: '#7fc4d8', red: '#c8432f' };
 // Napis wyrównany w pionie do środka; max: zmniejsza się, aż się zmieści.
 function text(c, t, x, y, col = C.ink, size = 12, align = 'left', max = 0, w = 700) {

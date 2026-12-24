@@ -14,7 +14,7 @@ Interfejs, komentarze i commity są po polsku, z pełnymi znakami diakrytycznymi
 | `js/px.js` | `digits()`: cyfry 3×5 rysowane na canvasie |
 | `js/games/rubiez/` | Moduły Rubieży: dane, zasady, walka, zdarzenia, ekrany. Plany faz: `docs/rubiez/` |
 | `js/games/kregi/` | Moduły Kręgów: dane, bitwa (`pole.js`), kampania (`gmina.js`), rysunki, ekrany. Tekst i przyciski biorą z `rubiez/ui.js`. Plany faz: `docs/kregi/` |
-| `js/games/strike/` | Moduły Tactical Strike: dane i ceny, mapa z widocznością i szukaniem drogi, runda z botami (`walka.js`), pole walki z perspektywą, dniem i nocą (`bryly.js`), paski i sklep (`rysunki.js`) |
+| `js/games/strike/` | Moduły Tactical Strike: dane i ceny, mapa z widocznością i szukaniem drogi, runda z botami (`walka.js`), pole walki z perspektywą, dniem i nocą (`bryly.js`), paski i sklep (`rysunki.js`) oraz osobny wygląd retro (`retro.js`, napisy z `rubiez/ui.js`) |
 | `tools/smoke.mjs` | Test wszystkich gier bez przeglądarki |
 | `tools/rubiez.mjs` | Test zasad Rubieży; uruchamiaj po każdej zmianie w tej grze |
 | `tools/kregi.mjs` | Test zasad Kręgów i całych kampanii przez przyciski; uruchamiaj po każdej zmianie w tej grze i w `rubiez/ui.js` |

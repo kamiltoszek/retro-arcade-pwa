@@ -2,8 +2,10 @@
 import { GUNS, VEST, NADE, MAX_NADES, MONEY, WINS, HALF, kit, botBuys } from './strike/dane.js';
 import { MW, MH, T, siteAt } from './strike/mapa.js';
 import { newRound, far } from './strike/walka.js';
-import { painter, shop, ROWS, rowAt, PLANS, W, H, TOP, BOT } from './strike/rysunki.js';
+import * as bryly from './strike/rysunki.js';
+import * as retro from './strike/retro.js';
 
+const { ROWS, rowAt, PLANS, W, H } = bryly, RETRO = 2;
 const SHOP = 25, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const WHY = { eliminacja: 'cała ekipa wyeliminowana', czas: 'minął czas', wybuch: 'ładunek wybuchł', rozbrojony: 'ładunek rozbrojony' };
 
@@ -15,7 +17,7 @@ export default {
   touch: 'aim', action: 'strzał', more: ['granat', RELOAD], saves: 1,
   options: [
     { key: 'foe', label: 'Rywale', def: 1, values: [[0, 'rekruci'], [1, 'zawodowcy'], [2, 'elita']] },
-    { key: 'pora', label: 'Pora dnia', def: 0, live: true, look: true, values: [[0, 'dzień'], [1, 'noc']] }],
+    { key: 'pora', label: 'Grafika', def: RETRO, live: true, look: true, values: [[RETRO, 'retro'], [0, 'dzień'], [1, 'noc']] }],
   bestKey: o => String(o.foe),
   icon: ['.....##.....', '.....##.....', '...######...', '..#..##..#..', '.#........#.', '###..##..###', '###..##..###', '.#........#.', '..#..##..#..', '...######...', '.....##.....', '.....##.....'],
   // Instrukcja: [tło, prostokąty 'x y w h kolor' na polu 16×16, opis]. Kształty jak w grze.
@@ -30,7 +32,8 @@ export default {
   ],
 
   create(api) {
-    const paint = painter();
+    const paints = new Map(), look = () => api.options.pora === RETRO ? retro : bryly;
+    const paint = () => { const k = look(); if (!paints.has(k)) paints.set(k, k.painter()); return paints.get(k); };   // każdy wygląd powstaje dopiero, gdy jest potrzebny
     let S, R, scr, sel, left, was, lock, note, noteT, cam, endT, base, wasPoint, label = RELOAD;
 
     const cash = (t, i, n) => { S.cash[t][i] = clamp(S.cash[t][i] + n, 0, MONEY.max); };
@@ -132,8 +135,8 @@ export default {
 
     /* ---------- krok i obraz ---------- */
     function aimCam() {
-      const m = R.me, x = m.x + Math.cos(m.a) * 14, y = m.y + Math.sin(m.a) * 18, vh = H - TOP - BOT;
-      return { x: clamp(x - W / 2, 0, MW * T - W), y: clamp(y - TOP - vh / 2, -TOP, MH * T - H + BOT) };
+      const m = R.me, x = m.x + Math.cos(m.a) * 14, y = m.y + Math.sin(m.a) * 18, top = look().BAR, vh = H - 2 * top;
+      return { x: clamp(x - W / 2, 0, MW * T - W), y: clamp(y - top - vh / 2, -top, MH * T - H + top) };
     }
     function update(dt, input) {
       const A = !!input.action, B = !!input.b, C = !!input.c, p = input.point;                      // palec wybiera tylko w sklepie, w rundzie nic nie robi
@@ -164,8 +167,8 @@ export default {
     function draw(cx, w) {
       cx.save(); cx.scale(w / 320, w / 320);
       cx.fillStyle = '#14161c'; cx.fillRect(0, 0, 320, 404);              // wysokość ekranu bywa o ułamek piksela większa
-      if (scr === 'shop') shop(cx, S, S.kits[0][0], S.cash[0][0], sel, left, S.plan);
-      else paint.round(cx, R, S, cam, tip(), note, api.options.pora);
+      if (scr === 'shop') look().shop(cx, S, S.kits[0][0], S.cash[0][0], sel, left, S.plan);
+      else paint().round(cx, R, S, cam, tip(), note, api.options.pora);
       cx.restore();
     }
     return { reset, update, draw, press, resume };
