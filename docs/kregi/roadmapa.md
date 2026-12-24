@@ -22,6 +22,7 @@ Walka jest gotowa: osłony, zboże, ogień, czuwanie. Rozbudowujemy przede wszys
 - [x] Każda wieś daje coś, dopóki ma mniej niż dwa kręgi, i dziękuje za ratunek; widać to przed wyborem sygnału
 - [x] Warunki bitwy: mgła, deszcz (ogień gaśnie), susza (ogień szaleje), pełnia
 - [x] Nowa grafika: teren, postacie, mapa gminy, ogień i pogoda
+- [x] Sanitariusz podnosi powalonych: 3 tury na ratunek, opatrunek i akcja, wstają z 2 zdrowia. Pomoc daje mu 1 doświadczenia za bitwę, a szansa przeżycia po wygranej (70% zamiast 45%) jest widoczna. „Trudno” ma przez to mnożnik obcych 1,6 zamiast 1,55
 
 **Gotowe, gdy:** wybór wsi zależy od stanu drużyny, a nie tylko od rodzaju zadania.
 

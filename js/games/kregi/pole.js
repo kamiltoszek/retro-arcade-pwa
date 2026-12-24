@@ -1,6 +1,6 @@
 // Bitwa Kręgów: teren, widoczność, ruch, strzały, obcy. Bez rysowania; stan B to czysty JSON.
 // Wszystko dzieje się przez kolejkę B.q: step() wykonuje jedną drobną czynność i oddaje zdarzenie do pokazania.
-import { W, H, TILE, CLS, FOES, ROUNDS, FOG } from './dane.js';
+import { W, H, TILE, CLS, FOES, ROUNDS, FOG, LIE, UPHP } from './dane.js';
 
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const int = (a, b) => Math.floor(rnd(a, b + 1));
@@ -180,10 +180,18 @@ export function grenade(B, u, x, y) {
   u.gren--; u.acts = 0; B.q.push({ k: 'boom', u: u.id, x, y }); return true;
 }
 export function watch(B, u) { if (u.acts < 1) return false; u.watch = true; u.acts = 0; return true; }
-export const patient = (B, u) => mine(B).filter(m => near(u, m) && m.hp < m.max).sort((a, b) => a.hp / a.max - b.hp / b.max)[0];
+// Powalony leży na polu (u.till: ostatnia tura na ratunek). Wstaje tam, gdzie padł, albo tuż obok, gdy pole jest zajęte.
+export const lies = (B, u) => u.me && u.dead && u.till >= B.round ? u.till - B.round + 1 : 0;
+const spot = (B, m) => [[0, 0], ...ALL].map(([dx, dy]) => [m.x + dx, m.y + dy]).find(([x, y]) => !solid(B, x, y) && !unitAt(B, x, y));
+export const medic = B => mine(B).some(u => u.kind === 'san' && u.med > 0);
+// Kogo opatrzy sanitariusz: najpierw powalony, potem najciężej ranny obok.
+export const patient = (B, u) => B.units.filter(m => near(u, m) && lies(B, m) && spot(B, m)).sort((a, b) => a.till - b.till)[0] ?? mine(B).filter(m => near(u, m) && m.hp < m.max).sort((a, b) => a.hp / a.max - b.hp / b.max)[0];
 export function heal(B, u) {
   const m = patient(B, u); if (!m || !u.med || u.acts < 1) return false;
-  const n = Math.min(m.max - m.hp, has(u, 'lec') ? 6 : 4); u.med--; u.acts--; m.hp += n; if (has(u, 'ada') && m !== u) m.acts = Math.min(2, m.acts + 1); B.q.push({ k: 'fx', fx: { k: 'heal', x: m.x, y: m.y, n, t: 0.5 } }); return true;
+  const up = m.dead, n = up ? UPHP : Math.min(m.max - m.hp, has(u, 'lec') ? 6 : 4);
+  if (up) { [m.x, m.y] = spot(B, m); m.dead = false; m.acts = m.stun = 0; delete m.till; delete m.fell; }
+  if (m !== u) u.care = (u.care ?? 0) + 1;
+  u.med--; u.acts--; m.hp += n; if (has(u, 'ada') && m !== u) m.acts = Math.min(2, m.acts + 1); B.q.push({ k: 'fx', fx: { k: 'heal', x: m.x, y: m.y, n, up, t: 0.5 } }); return true;
 }
 // Czynność przy celu zadania: człowiek w polu albo siewnik obok żołnierza.
 export function use(B, u) {
@@ -225,7 +233,7 @@ function wreck(B, x, y) { const i = ix(x, y), s = TILE[B.t[i]]; if (s.cover && !
 function hurt(B, u, n, by, why = by && !by.me ? by.kind : '') {
   u.hp -= n; if (!u.me && !u.on) alert(B, u.pod);
   if (u.hp > 0) return;
-  u.hp = 0; u.dead = true; u.watch = false; u.fell = why; if (by?.me && !u.me) { by.kills++; if (has(by, 'cio') && !by.again && B.side === 'my') { by.again = true; by.acts = Math.max(1, by.acts); } } if (!u.me) B.pts += FOES[u.kind].pts;
+  u.hp = 0; u.dead = true; u.watch = false; u.fell = why; if (u.me) u.till = B.round + LIE - (B.side === 'my' ? 1 : 0); if (by?.me && !u.me) { by.kills++; if (has(by, 'cio') && !by.again && B.side === 'my') { by.again = true; by.acts = Math.max(1, by.acts); } } if (!u.me) B.pts += FOES[u.kind].pts;
   B.q.push({ k: 'fx', fx: { k: 'dead', u: u.id, x: u.x, y: u.y, me: u.me, name: u.name, t: 0.5 } });
 }
 const threatSpots = (B, u) => enemies(B, u).filter(e => far(u, e) < 13);

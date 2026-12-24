@@ -79,6 +79,14 @@ test('talenty: para na stopień, bez powtórek, każdy zmienia liczby albo zasad
   put(B, 5, 7, 'w'); zwi.y = 7; f.y = 4; f.on = true; assert(p.sees(B, f, zwi)); zwi.tal = ['lek']; assert(!p.sees(B, f, zwi));
   str.x = 0; str.y = san.y = 19; san.x = 1; str.hp = 1; str.acts = 0; san.tal = ['ada', 'lec']; san.med = 3; assert(p.heal(B, san)); assert.deepEqual([str.hp, str.acts, san.acts], [6, 1, 1]);
 });
+test('sanitariusz podnosi powalonego przez trzy tury, za opatrunek', () => {
+  const fall = () => { const B = arena(), [str, , , san] = p.mine(B), f = p.foes(B)[0]; f.y = 0; f.hp = f.max = 999; for (let x = 0; x < W; x++) put(B, x, 2, 'm'); str.x = 5; str.y = 12; san.x = 6; san.y = 12; str.hp = 1; B.fire[p.ix(5, 12)] = 1; p.endTurn(B); drain(B); assert(str.dead); return [B, str, san]; };
+  let [B, str, san] = fall(); assert.equal(p.lies(B, str), 3); assert.equal(p.patient(B, san), str); assert(p.heal(B, san)); drain(B); assert.deepEqual([str.dead, str.hp, str.acts, san.med, san.acts, san.care, str.x, str.y], [false, D.UPHP, 0, 2, 1, 1, 5, 12]); assert(!('till' in str)); finite(B);
+  [B, str, san] = fall(); for (const n of [2, 1, 0]) { p.endTurn(B); drain(B); assert.equal(p.lies(B, str), n); } assert(!p.patient(B, san)); assert(!p.heal(B, san));
+  [B, str, san] = fall(); san.x = 5; assert(p.heal(B, san)); assert.notEqual(p.ix(str.x, str.y), p.ix(san.x, san.y)); [B, str, san] = fall(); san.x = 8; assert(!p.patient(B, san)); san.x = 6; san.med = 0; assert(!p.heal(B, san)); assert(!p.medic(B));
+  [B, str, san] = fall(); const S = g.newGame(1); g.start(S, S.sig[0]); const m = S.men.find(m => m.cls === 'san'); p.mine(S.b).find(u => u.kind === 'san').care = 2; S.b.end = 'lost'; g.settle(S); assert.equal(m.xp, 1); assert.equal(S.rep.men.find(q => q.cls === 'san').care, 2);
+  const T = g.newGame(1); g.start(T, T.sig[0]); T.b.units[0].dead = true; T.b.end = 'won'; g.settle(T); assert(T.rep.msg.some(q => /70%, był sanitariusz/.test(q)), T.rep.msg.join());
+});
 test('za ciosem oddaje akcję raz na turę', () => {
   let hits = 0; for (let i = 0; i < 60; i++) { const B = arena(['cho', 'cho', 'cho']), z = p.mine(B)[1], [a, b, c] = p.foes(B); z.tal = ['cio']; z.x = 5; z.y = 10; for (const [f, x] of [[a, 4], [b, 6]]) { f.on = true; f.hp = 1; f.x = x; f.y = 9; } c.on = true; c.hp = 99; c.y = 0;
     p.shoot(B, z, a); drain(B); if (!a.dead) continue; assert.equal(z.acts, 1); p.shoot(B, z, b); drain(B); if (b.dead) { hits++; assert.equal(z.acts, 0); } } assert(hits > 5);

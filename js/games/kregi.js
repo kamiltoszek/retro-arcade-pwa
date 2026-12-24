@@ -58,6 +58,7 @@ export default {
         if (A.mode === 'sus') { if (!A.reach.get(i)?.c) return A.cancel(); if (A.dest === i) A.order(p.go(B, u, i, true)); else A.dest = i; return; }
         if (o?.me) { if (o.id === A.sel && A.stick) { A.focus = list().find(b => !b.off)?.k ?? ''; return; } A.pick(o); api.beep(500, 560, 30); return; }
         if (foe) { if (u?.acts && p.sees(B, u, foe)) A.aim('', foe); else A.say = `${foe.name} ${foe.hp}/${foe.max}. ${u?.acts ? u.name + ' go nie widzi' : 'brak akcji'}`; return; }
+        const low = B.units.find(q => q.x === x && q.y === y && p.lies(B, q)); if (low) A.say = p.medic(B) ? `${low.name} leży. sanitariusz może pomóc jeszcze przez tury: ${p.lies(B, low)}` : `${low.name} leży, a nie ma kto pomóc`;
         if (!u || !A.reach.get(i)?.c) { A.dest = null; return; }
         if (A.dest === i) A.order(p.go(B, u, i)); else { A.dest = i; api.beep(300, 340, 20, 'square', 0.03); }
       },
@@ -87,7 +88,7 @@ export default {
       else if (fx.k === 'throw') api.beep(300, 700, 300, 'triangle', 0.04);
       else if (fx.k === 'dead') { api.beep(300, 60, 380, 'triangle'); if (fx.me) api.buzz('hurt'); if (fx.me) float('powalony', fx.x, fx.y, C.red); }
       else if (fx.k === 'alarm') { api.beep(300, 800, 250); api.buzz('warn'); }
-      else if (fx.k === 'heal') { float('+' + fx.n, fx.x, fx.y, C.teal, true); api.beep(500, 900, 200, 'triangle'); }
+      else if (fx.k === 'heal') { float(fx.up ? 'wstaje' : '+' + fx.n, fx.x, fx.y, C.teal, true); api.beep(500, 900, 200, 'triangle'); }
       else if (fx.k === 'rust') api.beep(90, 70, 40, 'triangle', 0.03);
       else if (fx.k === 'turn') api.beep(fx.me ? 440 : 220, fx.me ? 660 : 160, 180);
       else if (fx.k === 'saved' || fx.k === 'off') { float(fx.k === 'off' ? 'wyłączony' : 'bezpieczny', fx.x, fx.y, C.teal); api.beep(500, 1000, 250); api.buzz('pick'); }

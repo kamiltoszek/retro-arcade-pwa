@@ -16,6 +16,8 @@ export const CLS = {
   mys: { name: 'myśliwy', gun: 'sztucer', col: '#c58b4a', hp: 5, aim: 70, mob: 4, dmg: [4, 6], range: d => d <= 3 ? -18 : 8, skill: 'mierz', sub: 'celny strzał', cd: 2 },
   san: { name: 'sanitariusz', gun: 'pistolet', col: '#e3e8d6', hp: 6, aim: 60, mob: 4, dmg: [2, 4], range: d => d <= 3 ? 15 : d > 6 ? -12 : 0, skill: 'lecz', sub: 'obok', cd: 0 },
 };
+// Szansa powalonego po wygranej: bez sanitariusza i z nim. LIE: przez tyle tur można kogoś podnieść, wstaje z UPHP zdrowia.
+export const SAVE = [0.45, 0.7], LIE = 3, UPHP = 2;
 export const RANKS = [['ochotnik', 0], ['starszy', 2], ['przodownik', 5], ['dowódca', 9], ['legenda', 14]];
 // Talenty: przy pierwszych trzech awansach wybiera się jeden z pary. Dwie pary ma każda klasa, trzecia jest wspólna.
 export const TALENTS = {
@@ -77,4 +79,4 @@ export const UPS = [
 ];
 export const HIRE = 40;
 // foe: mnożnik zagrożenia, aim: poprawka celności obcych, money: na start, one: ile sygnałów na noc.
-export const LEVELS = [{ foe: 0.9, aim: -10, money: 140 }, { foe: 1.28, aim: 0, money: 100 }, { foe: 1.55, aim: 6, money: 70 }];
+export const LEVELS = [{ foe: 0.9, aim: -10, money: 140 }, { foe: 1.28, aim: 0, money: 100 }, { foe: 1.6, aim: 6, money: 70 }];

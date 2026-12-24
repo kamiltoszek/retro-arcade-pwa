@@ -1,5 +1,5 @@
 // Kampania Kręgów: noce, wsie, ludzie, warsztat. Bez rysowania; stan S to czysty JSON.
-import { CLS, RANKS, PEOPLE, FOES, KINDS, TROP, CIRCLES, LOST, VILLAGES, UPS, HIRE, LEVELS, SQUAD, ROSTER, TALENTS, COMMON, SCARS, MAXSCARS, PERKS, QUIET, WEATHER } from './dane.js';
+import { CLS, RANKS, PEOPLE, FOES, KINDS, TROP, CIRCLES, LOST, VILLAGES, UPS, HIRE, LEVELS, SQUAD, ROSTER, TALENTS, COMMON, SCARS, MAXSCARS, PERKS, QUIET, WEATHER, SAVE } from './dane.js';
 import { int, pick, newBattle } from './pole.js';
 
 export const shuffle = a => { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [r[i], r[j]] = [r[j], r[i]]; } return r; };
@@ -78,12 +78,13 @@ export function settle(S) {
     const medic = B.units.some(u => u.me && !u.dead && u.kind === 'san');
     for (const u of B.units.filter(u => u.me)) {
       const m = S.men.find(m => m.id === u.man), was = rank(m); let t = 'cało';
-      m.xp += u.kills + (won ? 1 : 0); m.k += u.kills;
+      m.xp += u.kills + (won ? 1 : 0) + (u.care ? 1 : 0); m.k += u.kills;
       // Powalony ma szansę tylko wtedy, gdy koledzy utrzymali pole.
-      if (u.dead) { if (won && Math.random() < (medic ? 0.7 : 0.45)) { m.rest = works(S, 'prz') ? 3 : 4; const s = wound(m, u.fell); t = 'ciężko ranny' + (s ? `, blizna: ${SCARS[s.k].name}` : ''); } else { S.men = S.men.filter(q => q !== m); S.dead.push({ n: m.n, cls: m.cls, r: rank(m), k: m.k, night: S.night, v: J.v, by: B.end === 'away' ? '' : u.fell ?? '' }); t = B.end === 'away' ? 'został w polu' : 'poległ'; } }
+      if (u.dead) { if (won && Math.random() < SAVE[+medic]) { m.rest = works(S, 'prz') ? 3 : 4; const s = wound(m, u.fell); t = 'ciężko ranny' + (s ? `, blizna: ${SCARS[s.k].name}` : ''); } else { S.men = S.men.filter(q => q !== m); S.dead.push({ n: m.n, cls: m.cls, r: rank(m), k: m.k, night: S.night, v: J.v, by: B.end === 'away' ? '' : u.fell ?? '' }); t = B.end === 'away' ? 'został w polu' : 'poległ'; } }
       else if (u.hp < u.max) { m.rest = Math.max(1, Math.ceil((u.max - u.hp) / u.max * 3) - (works(S, 'prz') ? 1 : 0)); t = `rany, przerwa: ${m.rest}`; }
-      men.push({ n: m.n, cls: m.cls, t, k: u.kills, up: t !== 'poległ' && t !== 'został w polu' && rank(m) > was, bad: u.dead });
+      men.push({ n: m.n, cls: m.cls, t, k: u.kills, care: u.care ?? 0, up: t !== 'poległ' && t !== 'został w polu' && rank(m) > was, bad: u.dead });
     }
+    if (won && men.some(m => m.bad)) msg.push(`szansa powalonych: ${SAVE[+medic] * 100}%, ${medic ? 'był sanitariusz' : 'bez sanitariusza'}`);
     S.pts += B.pts + (won ? 100 + S.night * 5 : 0);
     if (won) { S.money += K.money + B.saved * 10; S.kl += K.kl + B.units.filter(u => !u.me && u.dead).length / 3 | 0; S.trop = Math.min(TROP, S.trop + K.trop); if (J.v >= 0 && S.vil[J.v] > 0) { S.vil[J.v]--; msg.push(`${VILLAGES[J.v][0]}: krąg zniknął`); } if (won && J.v >= 0) thank(S, J.v, B.units.filter(u => u.me).map(u => u.man), msg); }
   }
