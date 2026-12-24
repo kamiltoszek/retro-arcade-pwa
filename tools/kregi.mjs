@@ -95,6 +95,25 @@ test('stary zapis v1 przechodzi migrację, także w środku bitwy', () => {
   const d = def.migrate(JSON.parse(JSON.stringify(S)), 1), api = { options: { lvl: 1 }, beep() {}, buzz() {}, score() {}, over() {}, save() {}, load: () => d }, game = def.create(api); game.reset(); assert(game.resume());
   assert.deepEqual(d.men[0].tal, ['czu']); assert.deepEqual(d.b.units.find(u => u.man === d.men[0].id).tal, ['czu']); assert.equal(d.dead[0].n, 'Edek'); battle(d.b); g.settle(d); finite(d); game.peek().go('pamiec'); game.draw(fake(), 320);
 });
+test('pogoda: mgła, deszcz, susza i pełnia zmieniają zasady dla obu stron', () => {
+  const B = arena(), u = p.mine(B)[0], f = p.foes(B)[0]; f.on = true; u.x = f.x = 5; u.y = 12; f.y = 5; assert(p.sees(B, u, f)); const c = p.chance(B, u, f);
+  B.w = 'mgla'; assert(!p.sees(B, u, f)); assert(!p.sees(B, f, u)); B.fire[p.ix(4, 5)] = 2; assert(p.sees(B, u, f), 'ogień widać we mgle'); B.fire.fill(0); u.y = 10; assert(p.sees(B, u, f));
+  u.y = 12; B.w = 'deszcz'; assert.equal(p.chance(B, u, f), c - 5); put(B, 5, 5, 'w'); u.y = 10; B.w = ''; assert(!p.sees(B, u, f)); B.w = 'pelnia'; assert(p.sees(B, u, f)); assert.equal(p.range(B, u), u.sight);
+  const burn = w => { let n = 0; for (let i = 0; i < 40; i++) { const B = arena(); B.w = w; B.t.fill('w'); p.foes(B)[0].hp = 999; const u = p.mine(B)[0]; u.x = 5; u.y = 15; p.grenade(B, u, 5, 10); p.endTurn(B); drain(B); n += B.fire.filter(Boolean).length + B.t.filter(c => c === ',').length; } return n; };
+  const rain = burn('deszcz'), dry = burn('susza'), norm = burn(''); assert.equal(rain, 0); assert(dry > norm * 1.2, `${dry} ${norm}`);
+});
+test('wsie: korzyść gaśnie przy dwóch kręgach, a uratowana wieś dziękuje', () => {
+  const S = g.newGame(1), at = k => D.VILLAGES.findIndex(v => v[3] === k), lone = (k, v) => { S.vil.fill(0); S.vil[at(k)] = v; };
+  assert.equal(new Set(D.VILLAGES.map(v => v[3])).size, Object.keys(D.PERKS).length); for (const q of Object.values(D.PERKS)) assert(q.art.length === 7 && q.art.every(r => r.length === 7));
+  lone('rem', 1); assert.equal(g.hireCost(S), 20); lone('rem', 2); assert.equal(g.hireCost(S), 40); lone('kuz', 2); assert.equal(g.upCost(S, D.UPS[0]), 70); lone('kuz', 0); assert.equal(g.upCost(S, D.UPS[0]), 50);
+  const aim = () => p.stats({ ...S.men[0], rank: 0 }, g.gear(S)); lone('str', 0); const a = aim(); lone('str', 2); assert.equal(aim().aim, a.aim - 4); lone('les', 2); assert.equal(aim().sight, a.sight - 1);
+  const win = k => { const S = g.newGame(1); S.men[4].rest = 5; const job = { v: at(k), kind: 'krag', foes: ['cho'], w: '' }; S.sig = [job]; g.start(S, job); S.b.end = 'won'; const old = structuredClone(S); g.settle(S); assert(S.rep.msg.some(m => /podzięce/.test(m))); return [old, S]; };
+  let [o, s] = win('rem'); assert.equal(s.men.length, o.men.length + 1); [o, s] = win('prz'); assert.equal(s.men[4].rest, 2); [o, s] = win('mly'); const money = s.money; [o, s] = win('kuz'); assert.equal(money - s.money, 50); assert.equal(s.kl, o.kl + 3); [o, s] = win('str'); assert.equal(s.men[0].xp, 2); assert.equal(s.men[4].xp, 0); [o, s] = win('les'); assert.equal(s.trop, 2);
+});
+test('zapis z fazy 1, bez pogody, dalej działa', () => {
+  const S = g.newGame(1); for (const s of S.sig) delete s.w; g.start(S, S.sig[0]); delete S.b.w; const d = JSON.parse(JSON.stringify(S)), game = def.create({ options: { lvl: 1 }, beep() {}, buzz() {}, score() {}, over() {}, save() {}, load: () => d }); game.reset(); assert(game.resume()); game.draw(fake(), 320); battle(d.b); g.settle(d); finite(d);
+  const A = game.peek(); for (const w of Object.keys(D.WEATHER)) { A.job = { v: 1, kind: 'krag', foes: ['cho'], w }; A.go('odprawa'); game.draw(fake(), 320); A.begin(A.job); game.draw(fake(), 320); d.b = null; A.go('wsie'); game.draw(fake(), 320); }
+});
 test('kampania: raport, odwrót, werbunek i warsztat pilnują zasad', () => {
   const S = g.newGame(1); g.start(S, S.sig[0]); g.retreat(S); const m = S.men.length; g.settle(S); assert.equal(S.men.length, m); assert.equal(S.rep.won, false);
   S.money = 0; assert(!g.hire(S, 'str')); assert(!g.buy(S, 'kam')); S.money = 999; S.kl = 9; assert(g.buy(S, 'kam')); assert(!g.buy(S, 'kam')); while (g.hire(S, 'san')); assert.equal(S.men.length, D.ROSTER); assert(g.squad(S).length <= D.SQUAD);

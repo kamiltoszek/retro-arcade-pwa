@@ -1,7 +1,7 @@
 // Kręgi: taktyczna obrona gminy przed obcymi, którzy sieją się w zbożu. Tu są sterowanie, widok i zapis; zasady i ekrany leżą w kregi/.
 import * as p from './kregi/pole.js';
 import * as g from './kregi/gmina.js';
-import { W, H, CLS } from './kregi/dane.js';
+import { W, H, CLS, WEATHER } from './kregi/dane.js';
 import { SCREENS, TOP, BOT } from './kregi/ekrany.js';
 import { T } from './kregi/rysunki.js';
 import { button, rect, C } from './rubiez/ui.js';
@@ -16,13 +16,13 @@ export default {
   bestKey: o => 'p' + o.lvl,
   icon: ['....####....', '..##....##..', '.#...##...#.', '.#.##..##.#.', '#..#....#..#', '#.#..##..#.#', '#.#..##..#.#', '#..#....#..#', '.#.##..##.#.', '.#...##...#.', '..##....##..', '....####....'],
   legend: [
-    ['#263c2f', '2 2 12 12 #47806e,6 6 4 4 #e3e8d6', 'dotknij pola: podgląd. drugi raz: ruch'],
-    ['#263c2f', '2 2 12 12 #7d6a35,3 5 5 5 #f2b84b,9 5 5 5 #3d4a70', 'żółte pola zabierają obie akcje'],
-    ['#263c2f', '2 3 5 6 #f2b84b,3 9 3 2 #f2b84b,9 3 5 6 #6fb7ff,10 9 3 2 #6fb7ff', 'osłona: żółta niska, niebieska pełna. działa z boku'],
-    ['#5e4c1e', '6 2 4 5 #5f8fd0,1 7 2 8 #b8933a,4 6 2 9 #9d7b2c,7 7 2 8 #b8933a,10 6 2 9 #9d7b2c,13 7 2 8 #b8933a', 'w zbożu widać cię dopiero z trzech pól'],
-    ['#5e4c1e', '2 6 4 9 #e0632c,3 9 2 6 #ffcf5a,7 3 4 12 #e0632c,8 8 2 7 #ffcf5a,12 7 3 8 #e0632c', 'granat podpala zboże, a ogień idzie dalej'],
+    ['#2b4a38', '2 2 12 12 #47806e,6 6 4 4 #e3e8d6', 'dotknij pola: podgląd. drugi raz: ruch'],
+    ['#2b4a38', '2 2 12 12 #7d6a35,3 5 5 5 #f2b84b,9 5 5 5 #3d4a70', 'żółte pola zabierają obie akcje'],
+    ['#2b4a38', '2 3 5 6 #f2b84b,3 9 3 2 #f2b84b,9 3 5 6 #6fb7ff,10 9 3 2 #6fb7ff', 'osłona: żółta niska, niebieska pełna. działa z boku'],
+    ['#6f5520', '6 2 4 5 #5f8fd0,1 7 2 8 #b8933a,4 6 2 9 #9d7b2c,7 7 2 8 #b8933a,10 6 2 9 #9d7b2c,13 7 2 8 #b8933a', 'w zbożu widać cię dopiero z trzech pól'],
+    ['#6f5520', '2 6 4 9 #e0632c,3 9 2 6 #ffcf5a,7 3 4 12 #e0632c,8 8 2 7 #ffcf5a,12 7 3 8 #e0632c', 'granat podpala zboże, a ogień idzie dalej'],
     ['#1b2238', '3 5 10 6 #f2b84b,7 6 3 4 #0a0d18', 'czuwaj: strzeli, gdy obcy się ruszy'],
-    ['#263c2f', '1 1 14 14 #6c5a7c,6 6 4 4 #d9a8ee', 'fioletowe pole wybuchnie po twojej turze'],
+    ['#2b4a38', '1 1 14 14 #6c5a7c,6 6 4 4 #d9a8ee', 'fioletowe pole wybuchnie po twojej turze'],
   ],
 
   create(api) {
@@ -35,7 +35,7 @@ export default {
       me() { const u = A.S.b && p.get(A.S.b, A.sel); return u && !u.dead ? u : null; },
       dirty() { A.stale = true; A.dest = null; A.mode = ''; A.how = ''; A.sure = null; A.say = ''; A.focus = ''; },
       look(y) { A.goal = clamp(y * T + 16 - (BOT - TOP) / 2, 0, DEEP); },
-      begin(job) { g.start(A.S, job); enter(); A.save(); api.beep(180, 420, 400, 'triangle'); },
+      begin(job) { g.start(A.S, job); enter(); if (job.w) A.say = `${WEATHER[job.w].name}: ${WEATHER[job.w].info}`; A.save(); api.beep(180, 420, 400, 'triangle'); },
       next() { if (A.S.over) { A.done = true; api.score(A.S.pts); return api.over(A.S.over === 'won'); } A.from = 'baza'; A.promoted(); },
       // Po raporcie pokazuje kolejne awanse, z karty wraca na kartę.
       promoted() { const m = A.from === 'baza' && g.waiting(A.S); if (m) A.who = m.id; A.go(m ? 'awans' : A.from); },
@@ -68,7 +68,7 @@ export default {
     // Widoczność i zasięg liczymy tylko po zmianie, nie w każdej klatce.
     function refresh() {
       const B = A.S.b, my = p.mine(B); A.stale = false; A.vis = new Set();
-      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (my.some(s => p.far(s, { x, y }) <= s.sight && p.line(B, s, { x, y }))) A.vis.add(p.ix(x, y));
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (my.some(s => p.far(s, { x, y }) <= p.range(B, s) && p.line(B, s, { x, y }))) A.vis.add(p.ix(x, y));
       A.seen = new Set(p.foes(B).filter(f => p.visible(B, f)).map(f => f.id));
       if (p.idle(B)) {
         if (!A.me() || A.me().acts < 1) { const n = my.find(u => u.acts > 0) ?? my[0]; if (n) { A.sel = n.id; A.cur = { x: n.x, y: n.y }; A.look(n.y); } }

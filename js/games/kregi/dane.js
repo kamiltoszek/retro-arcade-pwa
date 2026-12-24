@@ -48,8 +48,25 @@ export const KINDS = {
   siew: { name: 'siewnik', goal: `wyłącz siewnik w ${ROUNDS} tur`, trop: 2, money: 40, kl: 2 },
   mat: { name: 'matecznik', goal: 'zabij siewcę', trop: 0, money: 0, kl: 0 },
 };
-export const TROP = 8, CIRCLES = 3, LOST = 3;
-export const VILLAGES = [['Zawady', 62, 74], ['Mokra', 160, 62], ['Stary Młyn', 256, 82], ['Borki', 70, 168], ['Kamionna', 168, 156], ['Podlesie', 258, 176]];
+export const TROP = 9, CIRCLES = 3, LOST = 3;
+export const VILLAGES = [['Zawady', 62, 74, 'rem'], ['Mokra', 160, 62, 'prz'], ['Stary Młyn', 256, 82, 'mly'], ['Borki', 70, 168, 'kuz'], ['Kamionna', 168, 156, 'str'], ['Podlesie', 258, 176, 'les']];
+// Co daje wieś. info: stale, dopóki ma mniej niż QUIET kręgów; thx: od razu po wygranej bitwie o nią.
+export const QUIET = 2;
+export const PERKS = {
+  rem: { name: 'remiza', info: 'werbunek za pół ceny', thx: 'dołącza ochotnik', col: '#ff6b57', art: ['...#...', '..###..', '.##.##.', '.#...#.', '.#####.', '.#.#.#.', '.#.#.#.'] },
+  prz: { name: 'przychodnia', info: 'rany goją się o noc krócej', thx: 'ranni wracają o 2 noce szybciej', col: '#e3e8d6', art: ['..###..', '..###..', '#######', '#######', '#######', '..###..', '..###..'] },
+  mly: { name: 'młyn', info: '+15 zł co noc', thx: '+50 zł', col: '#f2b84b', art: ['..###..', '.#####.', '###.###', '##...##', '###.###', '.#####.', '..###..'] },
+  kuz: { name: 'kuźnia', info: 'sprzęt tańszy o 20 zł', thx: '+2 kłosy', col: '#aeb8cc', art: ['.......', '#######', '.######', '...###.', '...##..', '..####.', '.######'] },
+  str: { name: 'strzelnica', info: '+4 celności', thx: '+1 doświadczenia dla jadących', col: '#6fb7ff', art: ['..###..', '.#...#.', '#..#..#', '#.###.#', '#..#..#', '.#...#.', '..###..'] },
+  les: { name: 'leśniczówka', info: 'widzicie o pole dalej', thx: '+1 trop', col: '#8fbf5a', art: ['...#...', '..###..', '.#####.', '..###..', '.#####.', '#######', '...#...'] },
+};
+// Warunki bitwy, wspólne dla obu stron. Pusty klucz to zwykła noc.
+export const FOG = 5;
+export const WEATHER = {
+  '': { name: 'pogodnie', info: 'zwykła noc' }, mgla: { name: 'mgła', info: `nikt nie widzi dalej niż na ${FOG} pól` },
+  deszcz: { name: 'deszcz', info: 'nic się nie zapali, strzały -5 celności' }, susza: { name: 'susza', info: 'ogień idzie szybciej i pali się dłużej' },
+  pelnia: { name: 'pełnia', info: 'zboże kryje słabiej: widać z 5 pól' },
+};
 export const UPS = [
   { k: 'kam', name: 'kamizelki', sub: '+2 zdrowia dla każdego', cost: 70, kl: 2 },
   { k: 'amu', name: 'lepsza amunicja', sub: '+1 obrażeń', cost: 90, kl: 3 },
@@ -60,4 +77,4 @@ export const UPS = [
 ];
 export const HIRE = 40;
 // foe: mnożnik zagrożenia, aim: poprawka celności obcych, money: na start, one: ile sygnałów na noc.
-export const LEVELS = [{ foe: 0.8, aim: -10, money: 140 }, { foe: 1.1, aim: 0, money: 100 }, { foe: 1.32, aim: 6, money: 70 }];
+export const LEVELS = [{ foe: 0.9, aim: -10, money: 140 }, { foe: 1.28, aim: 0, money: 100 }, { foe: 1.55, aim: 6, money: 70 }];

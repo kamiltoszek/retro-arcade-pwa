@@ -19,8 +19,9 @@ Walka jest gotowa: osłony, zboże, ogień, czuwanie. Rozbudowujemy przede wszys
 
 ## Faza 2: noce i wsie
 
-- [ ] Każda wieś daje coś, dopóki stoi (np. Stary Młyn pieniądze, Podlesie myśliwych, Mokra leczenie); widać to przed wyborem sygnału
-- [ ] Warunki bitwy: mgła, deszcz (ogień gaśnie), susza (ogień szaleje), pełnia
+- [x] Każda wieś daje coś, dopóki ma mniej niż dwa kręgi, i dziękuje za ratunek; widać to przed wyborem sygnału
+- [x] Warunki bitwy: mgła, deszcz (ogień gaśnie), susza (ogień szaleje), pełnia
+- [x] Nowa grafika: teren, postacie, mapa gminy, ogień i pogoda
 
 **Gotowe, gdy:** wybór wsi zależy od stanu drużyny, a nie tylko od rodzaju zadania.
 

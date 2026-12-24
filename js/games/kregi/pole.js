@@ -1,6 +1,6 @@
 // Bitwa Kręgów: teren, widoczność, ruch, strzały, obcy. Bez rysowania; stan B to czysty JSON.
 // Wszystko dzieje się przez kolejkę B.q: step() wykonuje jedną drobną czynność i oddaje zdarzenie do pokazania.
-import { W, H, TILE, CLS, FOES, ROUNDS } from './dane.js';
+import { W, H, TILE, CLS, FOES, ROUNDS, FOG } from './dane.js';
 
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const int = (a, b) => Math.floor(rnd(a, b + 1));
@@ -47,7 +47,9 @@ export function line(B, a, b) {
 }
 export const lit = (B, u) => ALL.some(([dx, dy]) => inside(u.x + dx, u.y + dy) && B.fire[ix(u.x + dx, u.y + dy)] > 0);
 export const hidden = (B, u) => wheat(B, u.x, u.y) && !u.shown && !lit(B, u);     // w zbożu widać dopiero z 3 pól
-export const sees = (B, a, b) => far(a, b) <= (lit(B, b) ? 14 : hidden(B, b) ? has(b, 'lek') ? 2 : 3 : a.sight) && line(B, a, b);
+export const range = (B, a) => B.w === 'mgla' ? Math.min(FOG, a.sight) : a.sight;
+// Ogień widać z daleka nawet we mgle.
+export const sees = (B, a, b) => far(a, b) <= (lit(B, b) ? 14 : hidden(B, b) ? (has(b, 'lek') ? 2 : 3) + (B.w === 'pelnia' ? 2 : 0) : range(B, a)) && line(B, a, b);
 export const enemies = (B, u) => u.me ? foes(B) : mine(B);
 export const targets = (B, u) => enemies(B, u).filter(e => sees(B, u, e));
 export const visible = (B, f) => mine(B).some(s => sees(B, s, f));
@@ -61,7 +63,7 @@ export function cover(B, t, from) {
 export function chance(B, a, b, bonus = 0) {
   const s = spec(a), d = far(a, b);
   let p = a.aim + s.range(d) + bonus - (has(b, 'uni') ? 10 : 0) + (scar(a, 'zaw')?.foe === b.kind ? 12 : 0) - (scar(a, 'ogn') && lit(B, a) ? 15 : 0);
-  if (!s.melee) p -= [0, 20, 36][cover(B, b, a)] * (has(a, 'prz') ? 0.5 : 1) + (wheat(B, b.x, b.y) ? 8 : 0);
+  if (!s.melee) p -= [0, 20, 36][cover(B, b, a)] * (has(a, 'prz') ? 0.5 : 1) + (wheat(B, b.x, b.y) ? 8 : 0) + (B.w === 'deszcz' ? 5 : 0);
   if (!b.me && !b.on) p += 20;
   return Math.round(Math.max(5, Math.min(95, p)));
 }
@@ -129,14 +131,14 @@ function makeFoe(B, kind, x, y, pod, aim) {
 export function stats(m, up = {}) {
   const c = CLS[m.cls];
   return {
-    max: c.hp + (m.rank > 0) + (m.rank > 2) + (up.kam ? 2 : 0) + (has(m, 'twa') ? 3 : 0), aim: c.aim + m.rank * 3 + (up.cel ? 7 : 0) + (has(m, 'rek') ? 10 : 0) - (scar(m, 'rec') ? 6 : 0),
-    mob: c.mob * 2 - (scar(m, 'kul') ? 2 : 0), dmg: c.dmg.map(d => d + (up.amu ? 1 : 0)), sight: 8 + (up.lat ? 2 : 0) + (has(m, 'dal') ? 2 : 0) + (scar(m, 'nie') ? 1 : 0),
+    max: c.hp + (m.rank > 0) + (m.rank > 2) + (up.kam ? 2 : 0) + (has(m, 'twa') ? 3 : 0), aim: c.aim + m.rank * 3 + (up.cel ? 7 : 0) + (up.str ? 4 : 0) + (has(m, 'rek') ? 10 : 0) - (scar(m, 'rec') ? 6 : 0),
+    mob: c.mob * 2 - (scar(m, 'kul') ? 2 : 0), dmg: c.dmg.map(d => d + (up.amu ? 1 : 0)), sight: 8 + (up.lat ? 2 : 0) + (up.les ? 1 : 0) + (has(m, 'dal') ? 2 : 0) + (scar(m, 'nie') ? 1 : 0),
     gren: (up.gra ? 2 : 1) + (has(m, 'gra') ? 1 : 0), med: has(m, 'tor') ? 5 : 3,
   };
 }
-// men: ludzie z kampanii, list: rodzaje obcych, o: { aim, up }.
+// men: ludzie z kampanii, list: rodzaje obcych, o: { aim, up, w: pogoda }.
 export function newBattle(kind, men, list, o = {}) {
-  const B = Object.assign(makeField(kind), { kind, next: 1, round: 1, side: 'my', q: [], spores: [], rust: [], end: '', left: kind === 'siew' ? ROUNDS : 0, aim: o.aim ?? 0, saved: 0, pts: 0 }), up = o.up ?? {};
+  const B = Object.assign(makeField(kind), { kind, next: 1, round: 1, side: 'my', q: [], spores: [], rust: [], end: '', left: kind === 'siew' ? ROUNDS : 0, aim: o.aim ?? 0, w: o.w ?? '', saved: 0, pts: 0 }), up = o.up ?? {};
   men.forEach((m, i) => {
     const s = stats(m, up);
     B.units.push({ id: B.next++, me: true, man: m.id, kind: m.cls, name: m.n, rank: m.rank, x: 2 + i * 2, y: 18 + i % 2, hp: s.max, ...s,
@@ -204,7 +206,7 @@ export function endTurn(B) {
 function newRound(B) {
   B.round++; B.side = 'my';
   for (const u of mine(B)) { u.acts = u.stun ? 1 : 2; u.stun = 0; u.again = false; u.watch = u.shown = false; if (u.cd) u.cd--; }
-  // Ogień: pali stojących, przeskakuje na sąsiednie zboże, po dwóch turach gaśnie.
+  // Ogień: pali stojących, przeskakuje na sąsiednie zboże, po dwóch turach gaśnie (w suszy po trzech).
   const old = [...B.fire];
   old.forEach((f, i) => {
     if (!f) return;
@@ -217,7 +219,7 @@ function newRound(B) {
 }
 
 /* ---------- skutki ---------- */
-function ignite(B, x, y, p) { const i = ix(x, y), f = TILE[B.t[i]].fire; if (f && !B.fire[i] && !B.folk.some(q => !q.st && q.x === x && q.y === y) && Math.random() < f * p * 1.4) B.fire[i] = 2; }
+function ignite(B, x, y, p) { if (B.w === 'deszcz') return; if (B.w === 'susza') p *= 1.5; const i = ix(x, y), f = TILE[B.t[i]].fire; if (f && !B.fire[i] && !B.folk.some(q => !q.st && q.x === x && q.y === y) && Math.random() < f * p * 1.4) B.fire[i] = B.w === 'susza' ? 3 : 2; }
 function wreck(B, x, y) { const i = ix(x, y), s = TILE[B.t[i]]; if (s.cover && !s.hard) { B.t[i] = ','; return true; } return false; }
 // why: od czego padł, dla blizn i tablicy poległych.
 function hurt(B, u, n, by, why = by && !by.me ? by.kind : '') {
@@ -328,13 +330,14 @@ export function step(B) {
 }
 
 /* ---------- myślenie ---------- */
+const PATIENCE = 15;                                 // potem nikt nie czeka za osłoną, żeby bitwa nie utknęła
 // Pole dojścia do najbliższego celu, bez zwracania uwagi na stojące po drodze jednostki.
 function toward(B, u, goals, max) {
   const r = reach(B, u, max); let bst = null, dist = Infinity;
   for (const g of goals) {
     const f = reach(B, g, 90, true), d = f.get(ix(u.x, u.y))?.c ?? 999; if (d >= dist && bst) continue;
     dist = d; bst = null;
-    for (const [i] of r) { const x = i % W, y = i / W | 0, v = -(f.get(i)?.c ?? 200) * 3 + (u.on !== false ? safety(B, u, x, y) * 0.5 : 0); if (!bst || v > bst[0]) bst = [v, i]; }
+    for (const [i] of r) { const x = i % W, y = i / W | 0, v = -(f.get(i)?.c ?? 200) * 3 + (u.on !== false && B.round <= PATIENCE ? safety(B, u, x, y) * 0.5 : 0); if (!bst || v > bst[0]) bst = [v, i]; }
   }
   return bst ? route(r, bst[1]) : [];
 }

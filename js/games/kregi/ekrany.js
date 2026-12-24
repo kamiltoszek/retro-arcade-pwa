@@ -1,9 +1,9 @@
 // Ekrany Kręgów. Każdy to { btns(A), draw(A, cx) }; A trzyma stan S i to, co chwilowe (widok bitwy, wybór).
-import { W, H, CLS, RANKS, FOES, KINDS, TROP, CIRCLES, VILLAGES, UPS, HIRE, SQUAD, ROSTER, ROUNDS, LOST, TALENTS, SCARS } from './dane.js';
+import { W, H, CLS, RANKS, FOES, KINDS, TROP, CIRCLES, VILLAGES, UPS, SQUAD, ROSTER, ROUNDS, LOST, TALENTS, SCARS, PERKS, QUIET, WEATHER } from './dane.js';
 import * as p from './pole.js';
 import * as g from './gmina.js';
 import { C, rect, text, fit, wrap, pips } from '../rubiez/ui.js';
-import { T, figure, ground, stalks, flame, person, shield, rings } from './rysunki.js';
+import { T, figure, ground, shade, stalks, glow, flame, person, shield, rings, perk, sky, map, village } from './rysunki.js';
 
 export const TOP = 24, BOT = 338;                    // pole bitwy między paskami
 const BACK = A => ({ k: 'wroc', x: 8, y: 352, w: 96, h: 42, t: 'wróć', fn: () => A.go('baza') });
@@ -20,7 +20,8 @@ export const SCREENS = {
     btns(A) {
       const S = A.S;
       return [
-        ...S.sig.map((s, i) => ({ k: 's' + i, x: VILLAGES[s.v][1] - 46, y: VILLAGES[s.v][2] - 28, w: 92, h: 88, bare: true, fn: () => { A.job = s; A.go('odprawa'); } })),
+        ...S.sig.map((s, i) => ({ k: 's' + i, x: VILLAGES[s.v][1] - 46, y: VILLAGES[s.v][2] - 30, w: 92, h: 96, bare: true, fn: () => { A.job = s; A.go('odprawa'); } })),
+        ...VILLAGES.flatMap(([, x, y], i) => S.sig.some(s => s.v === i) ? [] : [{ k: 'v' + i, x: x - 46, y: y - 30, w: 92, h: 78, bare: true, fn: () => A.go('wsie') }]),
         ...(g.ready(S) ? [{ k: 'mat', x: 8, y: 242, w: 304, h: 44, t: 'atak na matecznik', sub: 'ostatnia bitwa', hot: true, fn: () => { A.job = g.final(S); A.go('odprawa'); } }] : []),
         { k: 'ludzie', x: 8, y: 292, w: 150, h: 48, t: 'ludzie', hot: !!g.waiting(S), sub: g.waiting(S) ? 'awans: wybierz talent' : `zdrowi: ${g.fit(S).length}/${S.men.length}`, fn: () => A.go('ludzie') },
         { k: 'warsztat', x: 162, y: 292, w: 150, h: 48, t: 'warsztat', sub: 'sprzęt za kłosy', fn: () => A.go('warsztat') },
@@ -28,29 +29,43 @@ export const SCREENS = {
       ];
     },
     draw(A, cx) {
-      const S = A.S; rect(cx, 0, 34, 320, 204, '#1a2a22');
-      for (let i = 0; i < 26; i++) rect(cx, (i * 67) % 300, 38 + (i * 41) % 186, 34, 14, i % 3 ? '#20332a' : '#3d3518');
-      for (const [a, b] of [[0, 1], [1, 2], [0, 3], [1, 4], [2, 5], [3, 4], [4, 5]]) { cx.strokeStyle = '#4a4f45'; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(VILLAGES[a][1], VILLAGES[a][2] + 6); cx.lineTo(VILLAGES[b][1], VILLAGES[b][2] + 6); cx.stroke(); }
+      const S = A.S; map(cx, [[0, 1], [1, 2], [0, 3], [1, 4], [2, 5], [3, 4], [4, 5]].map(r => r.map(i => [VILLAGES[i][1], VILLAGES[i][2] + 6])));
       VILLAGES.forEach(([n, x, y], i) => {
-        const dead = S.vil[i] >= CIRCLES, sig = S.sig.find(s => s.v === i);
-        if (sig) { const k = 21 + Math.sin(A.t * 4) * 2; cx.strokeStyle = C.red; cx.lineWidth = 2; cx.beginPath(); cx.arc(x, y - 2, k, 0, 7); cx.stroke(); }
-        for (const [dx, dy] of [[-15, -2], [3, 1]]) { rect(cx, x + dx, y + dy, 13, 11, dead ? '#33384a' : '#b9a98a'); rect(cx, x + dx - 2, y + dy - 6, 17, 7, dead ? '#252a3a' : '#96534a'); rect(cx, x + dx + 4, y + dy + 4, 4, 4, dead ? '#0a0d18' : C.gold); }
+        const dead = S.vil[i] >= CIRCLES, sig = S.sig.find(s => s.v === i); village(cx, x, y, dead, A.t);
+        if (sig) { const k = 26 + Math.sin(A.t * 4) * 2; cx.strokeStyle = C.red; cx.lineWidth = 2; cx.beginPath(); cx.arc(x, y - 1, k, 0, 7); cx.stroke(); }
+        rect(cx, x - 44, y + 18, 88, sig ? sig.w ? 47 : 37 : 28, '#0a0d18b8'); rect(cx, x + 25, y - 17, 18, 18, '#0a0d18b8');
         fit(cx, n, x, y + 26, 90, dead ? C.dim : C.text, 10, 'center'); rings(cx, x - 13, y + 38, S.vil[i]);
-        if (sig) fit(cx, KINDS[sig.kind].name, x, y + 50, 92, C.red, 9, 'center');
+        perk(cx, VILLAGES[i][3], x + 27, y - 15, 2, S.vil[i] >= QUIET);
+        if (sig) { fit(cx, KINDS[sig.kind].name, x, y + 49, 92, C.red, 9, 'center'); if (sig.w) fit(cx, WEATHER[sig.w].name, x, y + 59, 92, C.text, 9, 'center'); }
       });
       head(A, cx, 'gmina');
-      if (!g.ready(S)) { fit(cx, A.note || 'dotknij wsi z sygnałem. druga zostanie bez pomocy', 160, 250, 304, A.note ? C.teal : C.dim, 9, 'center'); text(cx, 'trop do matecznika', 10, 272, C.text, 10); pips(cx, 176, 268, TROP, S.trop, 0, C.gold, 8); text(cx, `${S.trop}/${TROP}`, 312, 272, C.gold, 10, 'right'); }
+      if (!g.ready(S)) { fit(cx, A.note || 'jedź do wsi z sygnałem. inna wieś: co daje', 160, 250, 304, A.note ? C.teal : C.dim, 9, 'center'); text(cx, 'trop do matecznika', 10, 272, C.text, 10); pips(cx, 176, 268, TROP, S.trop, 0, C.gold, 8); text(cx, `${S.trop}/${TROP}`, 312, 272, C.gold, 10, 'right'); }
+    },
+  },
+
+  // Co daje każda wieś i czy jeszcze działa.
+  wsie: {
+    btns: A => [BACK(A)],
+    draw(A, cx) {
+      const S = A.S; head(A, cx, 'wsie');
+      VILLAGES.forEach(([n, , , k], i) => {
+        const y = 40 + i * 50, off = S.vil[i] >= QUIET, q = PERKS[k]; rect(cx, 8, y, 304, 47, C.panel); perk(cx, k, 16, y + 13, 3, off);
+        fit(cx, `${n}: ${q.name}`, 46, y + 10, 205, off ? C.dim : C.text, 11); rings(cx, 268, y + 10, S.vil[i]);
+        fit(cx, S.vil[i] >= CIRCLES ? 'wieś pusta' : off ? `nie działa: ${q.info}` : q.info, 46, y + 24, 260, off ? C.red : C.teal, 10); fit(cx, `za ratunek: ${q.thx}`, 46, y + 38, 260, C.dim, 9);
+      });
+      fit(cx, 'przy dwóch kręgach nie pomaga', 312, 373, 198, C.dim, 9, 'right');
     },
   },
 
   odprawa: {
     btns: A => [BACK(A), { k: 'ludzie', x: 110, y: 352, w: 86, h: 42, t: 'ludzie', fn: () => A.go('ludzie') }, { k: 'start', x: 202, y: 352, w: 110, h: 42, t: 'ruszamy', hot: true, off: !g.squad(A.S).length, fn: () => A.begin(A.job) }],
     draw(A, cx) {
-      const S = A.S, J = A.job, K = KINDS[J.kind], n = threat(J.foes); head(A, cx, K.name);
-      text(cx, J.v < 0 ? 'środek pola, gdzieś w lesie' : `wieś: ${VILLAGES[J.v][0]}`, 10, 48, C.text, 11); fit(cx, K.goal, 10, 66, 300, C.gold, 11);
-      text(cx, 'zagrożenie', 10, 86, C.dim, 10); pips(cx, 90, 82, 6, n, 0, C.red, 8);
-      text(cx, `obcych: ${J.foes.length}`, 312, 86, C.dim, 10, 'right');
-      [...new Set(J.foes)].slice(0, 5).forEach((k, i) => { const y = 100 + i * 32; rect(cx, 8, y, 304, 29, C.panel); figure(cx, k, 14, y + 2, 2); text(cx, FOES[k].name, 48, y + 9, C.text, 11); fit(cx, FOES[k].info, 48, y + 22, 200, C.dim, 9); text(cx, `x${J.foes.filter(q => q === k).length}`, 304, y + 15, C.gold, 12, 'right'); });
+      const S = A.S, J = A.job, K = KINDS[J.kind], n = threat(J.foes), Q = J.v < 0 ? null : PERKS[VILLAGES[J.v][3]], F = WEATHER[J.w ?? '']; head(A, cx, K.name);
+      fit(cx, J.v < 0 ? 'środek pola, gdzieś w lesie' : `${VILLAGES[J.v][0]}: ${Q.name}`, 10, 44, 300, C.text, 11); fit(cx, K.goal, 10, 59, 300, C.gold, 11);
+      fit(cx, J.w ? `${F.name}: ${F.info}` : F.name, 10, 74, 300, J.w ? '#6fb7ff' : C.dim, 10); if (Q) fit(cx, `za ratunek: ${Q.thx}`, 10, 256, 300, C.teal, 10);
+      text(cx, 'zagrożenie', 10, 90, C.dim, 10); pips(cx, 90, 86, 6, n, 0, C.red, 8);
+      text(cx, `obcych: ${J.foes.length}`, 312, 90, C.dim, 10, 'right');
+      [...new Set(J.foes)].slice(0, 5).forEach((k, i) => { const y = 101 + i * 29; rect(cx, 8, y, 304, 27, C.panel); figure(cx, k, 14, y + 1, 2); text(cx, FOES[k].name, 48, y + 8, C.text, 11); fit(cx, FOES[k].info, 48, y + 20, 200, C.dim, 9); text(cx, `x${J.foes.filter(q => q === k).length}`, 304, y + 14, C.gold, 12, 'right'); });
       text(cx, 'jadą', 10, 272, C.dim, 10);
       g.squad(S).forEach((m, i) => { const x = 8 + i * 77; rect(cx, x, 282, 73, 60, C.panel); figure(cx, m.cls, x + 24, 286, 2); fit(cx, m.n, x + 36, 322, 68, C.text, 10, 'center'); fit(cx, CLS[m.cls].name, x + 36, 334, 68, C.dim, 9, 'center'); });
       if (!g.squad(S).length) text(cx, 'nikt nie jest zdolny do walki', 160, 310, C.red, 11, 'center');
@@ -64,7 +79,7 @@ export const SCREENS = {
         ...S.men.map((m, i) => { const on = g.squad(S).includes(m); return { k: 'm' + m.id, x: 8, y: 40 + i * 38, w: 242, h: 35, on, t: '', fn: () => { A.note = g.toggle(S, m) ? '' : m.rest ? 'jest ranny' : `jedzie najwyżej ${SQUAD}`; A.save(); } }; }),
         ...S.men.map((m, i) => ({ k: 'o' + m.id, x: 253, y: 40 + i * 38, w: 59, h: 35, t: g.choice(m) ? 'awans' : 'karta', size: 10, hot: !!g.choice(m), fn: () => { A.who = m.id; A.go('osoba'); } })),
         { k: 'pamiec', x: 110, y: 352, w: 86, h: 42, t: 'polegli', sub: `${S.dead.length}`, fn: () => A.go('pamiec') },
-        ...(S.men.length < ROSTER ? [{ k: 'nabor', x: 202, y: 352, w: 110, h: 42, t: 'zwerbuj', sub: `${HIRE} zł`, off: S.money < HIRE, fn: () => A.go('nabor') }] : []), BACK(A)];
+        ...(S.men.length < ROSTER ? [{ k: 'nabor', x: 202, y: 352, w: 110, h: 42, t: 'zwerbuj', sub: `${g.hireCost(S)} zł`, off: S.money < g.hireCost(S), fn: () => A.go('nabor') }] : []), BACK(A)];
     },
     draw(A, cx) { head(A, cx, 'ludzie'); if (A.note) fit(cx, A.note, 312, 346, 200, C.red, 9, 'right'); },
     over(A, cx) {
@@ -82,7 +97,7 @@ export const SCREENS = {
     btns: A => [{ ...BACK(A), fn: () => A.go('ludzie') }, ...(who(A) && g.choice(who(A)) ? [{ k: 'wybor', x: 110, y: 352, w: 202, h: 42, t: 'wybierz talent', hot: true, fn: () => { A.from = 'osoba'; A.go('awans'); } }] : [])],
     draw(A, cx) {
       const m = who(A); head(A, cx, m?.n ?? ''); if (!m) return;
-      const r = g.rank(m), s = p.stats({ ...m, rank: r }, A.S.up), next = RANKS[r + 1]; rect(cx, 8, 42, 304, 66, C.panel); figure(cx, m.cls, 16, 54, 3, false, m.rest > 0);
+      const r = g.rank(m), s = p.stats({ ...m, rank: r }, g.gear(A.S)), next = RANKS[r + 1]; rect(cx, 8, 42, 304, 66, C.panel); figure(cx, m.cls, 16, 54, 3, false, m.rest > 0);
       fit(cx, `${CLS[m.cls].name}, ${RANKS[r][0]}`, 62, 53, 244, C.gold, 11); fit(cx, `zdrowie ${s.max} · celność ${s.aim} · ruch ${s.mob / 2}`, 62, 69, 244, C.text, 10);
       fit(cx, `obrażenia ${s.dmg[0]}-${s.dmg[1]} · widzi na ${s.sight}`, 62, 83, 244, C.text, 10); fit(cx, `trafieni: ${m.k}${next ? ` · doświadczenie ${m.xp}/${next[1]}` : ''}`, 62, 97, 244, C.dim, 9);
       text(cx, 'talenty', 10, 122, C.dim, 10);
@@ -120,12 +135,12 @@ export const SCREENS = {
 
   nabor: {
     btns: A => [...Object.keys(CLS).map((k, i) => ({ k, x: 8, y: 44 + i * 74, w: 304, h: 68, t: '', fn: () => { if (g.hire(A.S, k)) { A.api.beep(500, 800, 90); A.api.buzz('place'); A.go('ludzie'); A.save(); } } })), { ...BACK(A), fn: () => A.go('ludzie') }],
-    draw(A, cx) { head(A, cx, `zwerbuj: ${HIRE} zł`); },
+    draw(A, cx) { head(A, cx, `zwerbuj: ${g.hireCost(A.S)} zł`); },
     over(A, cx) { Object.entries(CLS).forEach(([k, c], i) => { const y = 44 + i * 74; figure(cx, k, 18, y + 15, 3); text(cx, c.name, 66, y + 13, C.gold, 12); fit(cx, `${c.gun}, obrażenia ${c.dmg[0]}-${c.dmg[1]}, zdrowie ${c.hp}`, 66, y + 28, 238, C.text, 10); fit(cx, `umie: ${c.skill} (${c.sub})`, 66, y + 42, 238, C.dim, 10); fit(cx, `talenty: ${TALENTS[k].map(t => t[0][1]).join(', ')}`, 66, y + 56, 238, C.teal, 10); }); },
   },
 
   warsztat: {
-    btns: A => [...UPS.map((u, i) => ({ k: u.k, x: 8, y: 40 + i * 50, w: 304, h: 46, left: true, t: u.name, on: !!A.S.up[u.k], off: !A.S.up[u.k] && (A.S.money < u.cost || A.S.kl < u.kl), sub: A.S.up[u.k] ? `${u.sub} · masz` : `${u.sub} · ${u.cost} zł, kłosy ${u.kl}`, fn: () => { if (g.buy(A.S, u.k)) { A.api.beep(600, 1000, 120); A.api.buzz('place'); A.save(); } } })), BACK(A)],
+    btns: A => [...UPS.map((u, i) => ({ k: u.k, x: 8, y: 40 + i * 50, w: 304, h: 46, left: true, t: u.name, on: !!A.S.up[u.k], off: !A.S.up[u.k] && (A.S.money < g.upCost(A.S, u) || A.S.kl < u.kl), sub: A.S.up[u.k] ? `${u.sub} · masz` : `${u.sub} · ${g.upCost(A.S, u)} zł, kłosy ${u.kl}`, fn: () => { if (g.buy(A.S, u.k)) { A.api.beep(600, 1000, 120); A.api.buzz('place'); A.save(); } } })), BACK(A)],
     draw(A, cx) { head(A, cx, 'warsztat'); fit(cx, 'kłosy obcych zbierasz w bitwach', 312, 373, 196, C.dim, 9, 'right'); },
   },
 
@@ -137,7 +152,7 @@ export const SCREENS = {
       text(cx, t, 160, 56, R.won || S.over === 'won' ? C.teal : R.kind || S.over ? C.red : C.text, 16, 'center'); let y = 80;
       if (S.over) y = wrap(cx, S.over === 'won' ? 'kręgi zarastają. ludzie wracają do domów, a wy do zwykłych pożarów.' : `obcy przejęli ${LOST} wsie. nie ma już kogo bronić.`, 12, y, 296, C.text, 11) + 4;
       for (const m of R.men) { rect(cx, 8, y, 304, 30, C.panel); figure(cx, m.cls, 14, y + 2, 2, false, m.bad); text(cx, m.n, 48, y + 10, C.text, 11); fit(cx, m.t, 48, y + 22, m.up ? 200 : 250, m.bad ? C.red : C.dim, 9); text(cx, `trafieni: ${m.k}`, 304, y + 10, C.dim, 9, 'right'); if (m.up) text(cx, 'awans!', 304, y + 22, C.gold, 9, 'right'); y += 33; }
-      y += 10; for (const m of R.msg) { text(cx, m, 12, y, /zniknął/.test(m) ? C.teal : C.red, 10); y += 15; }
+      y += 10; for (const m of R.msg) { fit(cx, m, 12, y, 296, /zniknął|podzięce/.test(m) ? C.teal : C.red, 10); y += 15; }
       text(cx, `trop ${S.trop}/${TROP} · wynik ${S.pts}`, 160, 332, C.gold, 10, 'center');
     },
   },
@@ -181,7 +196,9 @@ function battle(A, cx) {
   const B = A.S.b; if (!B) return;
   const cam = A.cam, fx = A.fx, k = fx ? Math.min(1, A.fxT / fx.t) : 0, X = x => x * T, Y = y => y * T - cam + TOP, idle = p.idle(B) && !fx, u = A.me();
   const y0 = Math.max(0, cam / T | 0), y1 = Math.min(H - 1, (cam + BOT - TOP) / T | 0);
-  for (let y = y0; y <= y1; y++) for (let x = 0; x < W; x++) ground(cx, B, x, y, X(x), Y(y), A.vis.has(p.ix(x, y)));
+  for (let y = y0; y <= y1; y++) for (let x = 0; x < W; x++) ground(cx, B, x, y, X(x), Y(y), A.t);
+  for (let y = y0; y <= y1; y++) for (let x = 0; x < W; x++) shade(cx, A.vis, x, y, X(x), Y(y));
+  B.fire.forEach((f, i) => { const y = i / W | 0; if (f && y >= y0 - 1 && y <= y1 + 1) glow(cx, X(i % W), Y(y), A.t, i); });
   if (B.round > 0 && y1 > 16) rect(cx, 0, Y(17), 320, 1, '#5fc7b555');       // linia odwrotu
   // Zasięg ruchu: jaśniej za jedną akcję, żółto za dwie.
   if (idle && u && (A.mode === '' || A.mode === 'sus')) for (const [i, r] of A.reach) { if (!r.c) continue; rect(cx, X(i % W) + 2, Y(i / W | 0) + 2, 28, 28, r.c <= u.mob ? '#5fc7b52e' : '#f2b84b26'); }
@@ -196,6 +213,7 @@ function battle(A, cx) {
   }
   for (const q of [...B.units].sort((a, b) => a.y - b.y)) unit(A, cx, B, q, X, Y, k, idle);
   B.fire.forEach((f, i) => { const y = i / W | 0; if (f && y >= y0 && y <= y1) flame(cx, X(i % W), Y(y), A.t, i); });
+  sky(cx, B.w, A.t, TOP, BOT - TOP);
   if (idle && (A.mode === 'granat')) { const { x, y } = A.cur, ok = p.far(u, A.cur) <= p.THROW; cx.strokeStyle = ok ? C.gold : C.red; cx.lineWidth = 2; cx.strokeRect(X(x - 1) + 1, Y(y - 1) + 1, 94, 94); rect(cx, X(x) + 13, Y(y) + 13, 6, 6, ok ? C.gold : C.red); }
   if (idle && A.stick && A.mode !== 'granat' && !A.focus) { const { x, y } = A.cur, a = X(x), b = Y(y); for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { rect(cx, a + i * 23, b + j * 29, 9, 3, C.text); rect(cx, a + i * 29, b + j * 23, 3, 9, C.text); } }
   if (idle && A.mode === 'cel') { const e = p.get(B, A.tgt), a = X(e.x) + 16, b = Y(e.y) + 15, r = 17 + Math.sin(A.t * 6) * 2; cx.strokeStyle = C.red; cx.lineWidth = 2; cx.beginPath(); cx.arc(a, b, r, 0, 7); cx.stroke(); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) rect(cx, a + i * r - 2, b + j * r - 2, 4, 4, C.red); }
@@ -210,8 +228,8 @@ function unit(A, cx, B, q, X, Y, k, idle) {
   if (y < TOP - 34 || y > BOT) return;
   if (fx?.k === 'dead' && fx.u === q.id) { if (k > 0.9) return; y += k * 8; }
   if (q.me && q.id === A.sel && idle) { const p2 = 1 + Math.sin(A.t * 5); rect(cx, x + 3 - p2, y + 26, 26 + p2 * 2, 4, C.gold); } else rect(cx, x + 5, y + 26, 22, 4, '#0a0d1880');
-  figure(cx, q.kind, x + 4, y + 1, 2, q.me ? false : true, q.dead || (q.me && B.side === 'my' && q.acts < 1));
-  if (B.t[p.ix(q.x, q.y)] === 'w' && !(fx?.k === 'go' && fx.u === q.id && k < 0.5)) stalks(cx, x, y, p.ix(q.x, q.y));
+  const walk = fx?.k === 'go' && fx.u === q.id; figure(cx, q.kind, x + 4, y + 1, 2, !q.me, q.dead || (q.me && B.side === 'my' && q.acts < 1), walk || q.dead ? 0 : Math.sin(A.t * 2.6 + q.id * 1.7) * 0.7, walk ? 1 + (A.t * 8 & 1) : 0);
+  if (B.t[p.ix(q.x, q.y)] === 'w' && !(fx?.k === 'go' && fx.u === q.id && k < 0.5)) stalks(cx, x, y, p.ix(q.x, q.y), A.t);
   const late = fx && (fx.k === 'shot' || fx.k === 'cut') && fx.hit && fx.x === q.x && fx.y === q.y && A.fxT < HIT, hp = Math.min(q.max, q.hp + (late ? fx.n : 0)), w = 26 / q.max;
   rect(cx, x + 2, y - 3, 28, 5, C.dark); rect(cx, x + 3, y - 2, w * hp, 3, q.me ? C.teal : C.red); for (let i = 1; i < q.max; i++) rect(cx, x + 3 + w * i, y - 2, 0.7, 3, C.dark);
   if (q.watch) { rect(cx, x + 21, y + 3, 10, 7, C.dark); rect(cx, x + 22, y + 4, 8, 5, q.me ? C.gold : C.red); rect(cx, x + 25, y + 5, 2, 3, C.dark); }
@@ -234,7 +252,7 @@ function battleOver(A, cx) {
   const B = A.S.b; if (!B) return;
   const u = A.me(), idle = p.idle(B) && !A.fx, K = KINDS[B.kind]; rect(cx, 0, 0, 320, TOP, C.panel);
   const goal = B.kind === 'siew' ? `siewnik: zostało tur ${B.left}` : B.kind === 'lud' ? `ludzie: ${B.saved} ocalonych, ${B.folk.filter(f => !f.st).length} czeka` : K.goal;
-  text(cx, `t${B.round}`, 8, 12, C.dim, 10); fit(cx, goal, 34, 12, 210, B.kind === 'siew' && B.left < 4 ? C.red : C.gold, 10);
+  text(cx, `t${B.round}`, 8, 12, C.dim, 10); fit(cx, B.w ? `${WEATHER[B.w].name} · ${goal}` : goal, 34, 12, 210, B.kind === 'siew' && B.left < 4 ? C.red : C.gold, 10);
   rect(cx, 0, BOT, 320, 400 - BOT, C.panel);
   if (A.fx?.k === 'turn') { rect(cx, 0, 160, 320, 40, '#0a0d18cc'); text(cx, A.fx.me ? `tura ${B.round}: wasz ruch` : 'ruch obcych', 160, 180, A.fx.me ? C.teal : C.red, 16, 'center'); }
   if (A.fx?.k === 'alarm') { rect(cx, 0, TOP, 320, 26, '#0a0d18cc'); fit(cx, `zauważeni: ${A.fx.names.map(n => FOES[n].name).join(', ')}`, 160, TOP + 13, 304, C.red, 12, 'center'); }
