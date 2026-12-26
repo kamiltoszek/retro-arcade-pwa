@@ -41,5 +41,16 @@ for (let foe = 0; foe < 3; foe++) for (let n = 0; n < 12; n++) { const R = newSe
   ok(over === 1, 'bezczynny gracz przegrywa'); ok(score === 0, 'i nie dostaje punktów'); ok(saved, 'port zapisuje partię');
   const d = JSON.parse(saved); ok(g.resume(), 'wznowienie z portu'); saved = JSON.stringify({ ...d, hull: 'x' }); ok(!g.resume(), 'zepsuty zapis odrzucony'); saved = JSON.stringify({ ...d, offer: 'nic' }); ok(!g.resume(), 'nieznane ulepszenie odrzucone');
 }
+/* peryskop otwiera się na dziób: po skręcie na mapie i po obróceniu samego peryskopu */
+{
+  let texts = []; const ctx = () => new Proxy({ measureText: t => ({ width: t.length * 7 }), fillText: t => texts.push(t) }, { get: (o, k) => k in o ? o[k] : () => {}, set: (o, k, v) => { o[k] = v; return true; } });
+  globalThis.document = { createElement: () => ({ getContext: ctx }) };
+  const g = game.create({ options: { foe: 0 }, beep() {}, buzz() {}, over() {}, score() {}, save() {}, load: () => null, label() {} }), cx = ctx(), I = { x: 0, y: 0, action: false, b: false, c: false };
+  const hold = (s, o) => { for (let t = 0; t < s; t += DT) g.update(DT, { ...I, ...o }); }, tap = () => { hold(DT, {}); hold(DT, { b: true }); hold(DT, {}); };
+  const at = () => { texts = []; g.draw(cx, 320); return parseInt(texts.find(t => /^\d+°$/.test(t))); }, gap = (a, b) => ((b - a + 540) % 360) - 180;
+  g.reset(); tap(); const a = at(); tap(); hold(3, { x: 1 }); tap(); const b = at(), d = gap(a, b);
+  ok(d > 50 && d < 75, `po skręcie w prawo peryskop patrzy tam, gdzie dziób (${d}°)`);
+  hold(1.5, { x: 1 }); ok(gap(b, at()) > 40, 'gałka obraca peryskop'); tap(); tap(); ok(Math.abs(gap(b, at())) < 2, 'ponowne otwarcie wraca na dziób');
+}
 if (bad) process.exit(1);
 console.log('Głębina: zasady w porządku.');

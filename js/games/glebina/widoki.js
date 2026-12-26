@@ -81,10 +81,12 @@ export function painter() {
       else { const f = Math.sign(raw - x); for (let i = 0; i < 6; i++) px(x + f * i, HOR - 5 + i, 1, 11 - i * 2, c); }
     }
     for (let y = 0; y < H; y++) { const j = y - HOR, w = Math.abs(j) < RAD ? Math.round(Math.sqrt(RAD * RAD - j * j)) : 0; px(0, y, 80 - w, 1, INK); px(80 + w, y, 80, 1, INK); if (w) { px(80 - w, y, 1, 1, '#24414a'); px(79 + w, y, 1, 1, '#24414a'); } }
-    // Taśma namiarów: czerwone to polujące niszczyciele, bursztynowe reszta
+    // Taśma namiarów: czerwone to polujące niszczyciele, bursztynowe reszta, turkusowy dziób okrętu. Co jest poza taśmą, dostaje strzałkę na jej brzegu
     px(20, TOP + 2, 120, 7, '#0d1c24');
+    const mark = (x, y, c) => { if (x > 21 && x < 139) px(x - 1, y, 2, 3, c); else { const f = x < 80 ? -1 : 1; for (let i = 0; i < 3; i++) px(80 + f * (62 + i) - (f < 0 ? 1 : 0), y - 1 + i, 1, 5 - i * 2, c); } };
     for (let g = 0; g < 360; g += 15) { const x = 80 + turn((g - 90) * Math.PI / 180 - V.a) * 60; if (x > 21 && x < 139) px(x, TOP + (g % 45 ? 6 : 4), 1, g % 45 ? 2 : 4, DIM); }
-    for (const q of R.ships) if (q.hp > 0 && q.c) { const x = 80 + turn(Math.atan2(q.y - me.y, q.x - me.x) - V.a) * 60; if (x > 21 && x < 139) px(x - 1, TOP + 2, 2, 3, q.mode === 'hunt' ? RED : AMBER); }
+    for (const q of R.ships) if (q.hp > 0 && q.c) { const x = 80 + turn(Math.atan2(q.y - me.y, q.x - me.x) - V.a) * 60; mark(x, TOP + 2, q.mode === 'hunt' ? RED : AMBER); }
+    mark(80 + turn(me.a - V.a) * 60, TOP + 6, TEAL);
     px(80, TOP + 1, 1, 9, FOAM);
   }
 

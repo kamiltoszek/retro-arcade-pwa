@@ -93,7 +93,8 @@ export default {
     }
 
     /* ---------- sterowanie ---------- */
-    function show(v) { V.on = v; R.me.scope = v; rising = false; if (v) { V.dwell = 0; api.beep(300, 500, 160, 'triangle', 0.05); } else { V.target = null; api.beep(500, 300, 120, 'triangle', 0.05); } }
+    // Peryskop zawsze otwiera się w stronę dziobu.
+    function show(v) { V.on = v; R.me.scope = v; rising = false; if (v) { V.a = R.me.a; V.dwell = 0; api.beep(300, 500, 160, 'triangle', 0.05); } else { V.target = null; api.beep(500, 300, 120, 'triangle', 0.05); } }
     // Statek pod krzyżem staje się celem, ale samo przejechanie po innym nie zmienia już wybranego.
     function track(dt) {
       const me = R.me; let best = null, gap = 0.07;
@@ -130,7 +131,7 @@ export default {
       } else {
         rudder = x; if (Math.abs(y) > 0.3 && Math.abs(y) > Math.abs(x) * 0.7) dive = y;   // skręt z lekkim odchyleniem nie zmienia głębokości
         if (dive > 0) rising = false;
-        if (rising && me.z <= PERI + 1) { V.a = me.a; show(true); }
+        if (rising && me.z <= PERI + 1) show(true);
         if (hitA && !R.lure()) { api.beep(180, 120, 90, 'square', 0.04); say('brak wabików'); }
       }
       R.update(dt, { rudder, dive });
