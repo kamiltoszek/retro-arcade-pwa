@@ -1,4 +1,4 @@
-// RESORAKI: drift zabawkowych aut po podłodze, piasku i biurku. Dwa pierwsze miejsca dają awans.
+// RESORAKI: wyścigi i drift zabawkowych aut po podłodze, piasku i biurku. Dwa pierwsze miejsca dają awans.
 import { digits } from '../px.js';
 const W = 160, H = 200, HUD = 14, SIZE = 480, CELL = 2, GN = SIZE / CELL, HALF = 24, LAPS = 3, STEP = 6;
 const STEER = 3.1, ASSIST = 1.8, HELP = 0.3;        // skręt gracza i prostowanie auta wzdłuż toru, w rad/s; HELP: ile sekund prostuje
@@ -69,26 +69,27 @@ function smooth(pts) {
 }
 
 export default {
-  id: 'resoraki', title: 'RESORAKI', tagline: 'małe auta, wielki drift',
-  help: 'trzymaj A i jedź bokiem. dwa tąpnięcia w A to turbo. dwa pierwsze miejsca dają awans',
+  id: 'resoraki', title: 'RESORAKI', tagline: 'małe auta, wyścigi i drift',
+  help: 'trzymaj A i skręcaj, dwa tąpnięcia w A to turbo. dwa pierwsze miejsca dają awans',
   pixel: [W, H], touch: 'analog', dirs: 'x', action: 'gaz',
-  options: [{ key: 'foe', label: 'Rywale', def: 1, values: [[0, 'niedzielni'], [1, 'szybcy'], [2, 'ostrzy']] }],
-  bestKey: o => 'e' + o.foe,       // stare klucze: sam numer to dawne wyścigi, 'd' to drift ze słabszymi rywalami
+  options: [{ key: 'mode', label: 'Zawody', def: 'race', values: [['race', 'wyścig'], ['drift', 'drift']] },
+    { key: 'foe', label: 'Rywale', def: 1, values: [[0, 'niedzielni'], [1, 'szybcy'], [2, 'ostrzy']] }],
+  bestKey: o => (o.mode === 'drift' ? 'e' : 'r') + o.foe,       // stare klucze: sam numer to wyścigi z dawną fizyką, 'd' to drift ze słabszymi rywalami
   icon: ['............', '..########..', '.#........#.', '.#.######.#.', '.#.#....#.#.', '.#.#....#.#.', '.#.######.#.', '.#........#.', '.##########.', '.##########.', '..##....##..', '............'],
   // Instrukcja: [tło, prostokąty 'x y w h kolor' na polu 16×16, opis]. Kształty jak w draw().
   legend: [
     ['#b9a7c9', '3 3 3 2 #1c1a22,10 3 3 2 #1c1a22,3 11 3 2 #1c1a22,10 11 3 2 #1c1a22,2 4 12 8 #a82a2c,2 5 12 6 #e8463c,4 5 1 6 #2a3048,9 5 2 6 #2a3048,2 7 12 2 #ffd2c8,13 5 1 1 #fff6c0,13 10 1 1 #fff6c0', 'twoje auto. trzymaj A: gaz, lewo i prawo: skręt'],
     ['#b9a7c9', '3 3 3 2 #1c1a22,10 3 3 2 #1c1a22,3 11 3 2 #1c1a22,10 11 3 2 #1c1a22,2 4 12 8 #285a9c,2 5 12 6 #3f86d8,4 5 1 6 #2a3048,9 5 2 6 #2a3048,2 7 12 2 #cfe6ff,13 5 1 1 #fff6c0,13 10 1 1 #fff6c0', 'rywale: możesz ich spychać z drogi'],
-    ['#5b4a7a', '0 0 9 16 #b9a7c9,9 0 2 4 #e8463c,9 4 2 4 #f4efe2,9 8 2 4 #e8463c,9 12 2 4 #f4efe2,11 0 2 16 #43355a', 'pobocze: zwalnia i kasuje serię'],
-    ['#b9a7c9', '1 3 7 9 #a8501f,1 3 7 7 #d9743c,2 4 2 2 #f0a060,5 4 2 2 #f0a060,2 7 2 2 #f0a060,5 7 2 2 #f0a060,9 5 6 6 #3a3550,10 4 4 8 #3a3550,10 6 2 1 #8f88b4', 'klocek: kasuje serię. plama: auto się ślizga'],
-    ['#b9a7c9', '0 3 7 2 #6d6278,0 10 7 2 #6d6278,1 5 3 4 #f4efe2,7 3 7 9 #a82a2c,7 4 7 7 #e8463c,10 4 2 7 #2a3048,7 7 7 1 #ffd2c8', 'drift: jedź bokiem. długa seria mnoży punkty'],
+    ['#5b4a7a', '0 0 9 16 #b9a7c9,9 0 2 4 #e8463c,9 4 2 4 #f4efe2,9 8 2 4 #e8463c,9 12 2 4 #f4efe2,11 0 2 16 #43355a', 'pobocze: zwalnia, a w drifcie kasuje serię'],
+    ['#b9a7c9', '1 3 7 9 #a8501f,1 3 7 7 #d9743c,2 4 2 2 #f0a060,5 4 2 2 #f0a060,2 7 2 2 #f0a060,5 7 2 2 #f0a060,9 5 6 6 #3a3550,10 4 4 8 #3a3550,10 6 2 1 #8f88b4', 'klocek: zatrzymuje. plama: auto się ślizga'],
+    ['#b9a7c9', '0 3 7 2 #6d6278,0 10 7 2 #6d6278,1 5 3 4 #f4efe2,7 3 7 9 #a82a2c,7 4 7 7 #e8463c,10 4 2 7 #2a3048,7 7 7 1 #ffd2c8', 'drift: punkty za jazdę bokiem, seria je mnoży'],
     ['#15121c', '1 6 14 5 #f4efe2,2 7 12 3 #15121c,2 7 9 3 #6fd0e8', 'turbo: przy pełnym pasku tąpnij A dwa razy'],
     ['#15121c', '2 3 5 5 #e8463c,9 3 5 5 #e8463c,2 11 12 1 #4a4458', 'szanse: miejsce 3 lub 4 zabiera jedną'],
   ],
 
   create(api) {
     const o = api.options;
-    let race, tr, line, near, dist, pic, cars, things, dust, lives, score, turbo, phase, clock, place, cam, wasA, time, lost, tapAt, ink, worn, flash;
+    let race, tr, line, near, dist, pic, cars, things, dust, lives, score, turbo, phase, clock, place, cam, wasA, time, lost, tapAt, ink, worn, drift, flash;
 
     const add = n => { score += n; api.score(score); };
     // Mapa odległości od osi toru służy i do rysowania, i do fizyki.
@@ -177,7 +178,7 @@ export default {
       } else if ((c.rest -= dt) <= 0) bank(c);
     }
     function newRace() {
-      flash = 0;
+      drift = o.mode === 'drift'; flash = 0;
       buildTrack();
       cars = PAINT.map((c, i) => {
         const k = i === 0 ? 3 : i - 1, p = line[line.length - 5 - k * 4], off = k % 2 ? 9 : -9;
@@ -236,7 +237,7 @@ export default {
       for (let k = -6; k <= 10; k++) { const j = (c.i + k + n) % n, d = Math.hypot(line[j].x - c.x, line[j].y - c.y); if (d < best) { best = d; bi = j; } }
       if (best < HALF + 24) { if (bi < c.i - n / 2) c.lap++; else if (bi > c.i + n / 2) c.lap--; c.i = bi; c.away = 0; }
       else if ((c.away += dt) > 1.3) { const p = line[c.i]; Object.assign(c, { x: p.x, y: p.y, h: p.a, vx: 0, vy: 0, away: 0, mark: null }); if (c.me) api.buzz('warn'); }
-      if (!c.done && phase === 'race') { const all = total(c); judge(c, dt, c.far < -1e8 ? 0 : Math.max(0, all - c.far), fw, sd); c.far = Math.max(c.far, all); }
+      if (drift && !c.done && phase === 'race') { const all = total(c); judge(c, dt, c.far < -1e8 ? 0 : Math.max(0, all - c.far), fw, sd); c.far = Math.max(c.far, all); }
     }
     function pilot(c, dt) {
       const n = line.length, ahead = things.find(t => { const g = (t.i - c.i + n) % n; return g > 0 && g < 13; });
@@ -278,12 +279,13 @@ export default {
         if (v < 0) { a.vx += nx * v * 0.8; a.vy += ny * v * 0.8; b.vx -= nx * v * 0.8; b.vy -= ny * v * 0.8; if (a.me && v < -25) { api.buzz('tap'); api.beep(240, 140, 50, 'square', 0.03); } }
       }
       for (const c of cars) if (!c.done && c.lap >= LAPS) { c.done = 1; bank(c); }
-      const now = 1 + cars.filter(c => !c.me && (c.pts > me.pts || c.pts === me.pts && total(c) > total(me))).length;
+      // W wyścigu liczy się kolejność na torze, w drifcie punkty.
+      const now = 1 + cars.filter(c => !c.me && (drift && c.pts !== me.pts ? c.pts > me.pts : c.done > me.done || total(c) > total(me))).length;
+      if (!drift && now < place && clock < 0 && me.lap >= 0) api.beep(600, 900, 80, 'triangle', 0.04);
       place = now;
       if (me.lap > lap && me.lap > 0 && me.lap < LAPS) { add(20); api.beep(660, 990, 150, 'triangle', 0.07); api.buzz('pick'); }
       if (me.done || cars.filter(c => c.done).length === 3) {
-        for (const c of cars) bank(c);
-        place = 1 + cars.filter(c => !c.me && c.pts >= me.pts).length;
+        if (drift) { for (const c of cars) bank(c); place = 1 + cars.filter(c => !c.me && c.pts >= me.pts).length; }
         phase = 'end'; clock = 2.6; add([300, 150, 50, 0][place - 1]);
         if (place > 2) { lives--; api.buzz('hurt'); api.beep(300, 90, 500, 'sawtooth', 0.05); } else { api.buzz('level'); api.beep(440, 1320, 400, 'triangle', 0.08); }
       }
@@ -328,17 +330,18 @@ export default {
         const a = c.x - ox, b = c.y - oy; if (a >= 0 && a < W && b >= 0 && b < vh) continue;
         px(clamp(a, 1, W - 5), clamp(b, 1, vh - 5), 4, 4, c.c[0]);
       }
-      // punkty wszystkich, a u góry bieżąca seria i mnożnik
-      px(2, 2, 24, 29, '#15121ccc');
-      [...cars].sort((a, b) => b.pts - a.pts).forEach((c, i) => { px(4, 4 + i * 7, 3, 5, c.c[0]); digits(cx, c.pts, 9, 4 + i * 7, c.me ? '#ffd257' : '#f4efe2'); });
-      const n = Math.round(me.chain);
-      if (n > 0 && phase === 'race') {
-        const w = String(n).length * 8, x = 80 - (w + 18) / 2;
-        px(x - 4, 4, w + 25, 18, '#15121ccc'); digits(cx, n, x, 7, '#ffd257', 2); digits(cx, 'x' + times(me), x + w + 6, 9, '#6fd0e8');
-        px(x, 19, Math.round((w + 17) * clamp(me.rest / REST, 0, 1)), 1, '#6fd0e8');
-      } else if (flash > 0) for (let i = 0; i < 3; i++) px(76 + i * 4, 10 - i % 2 * 3, 2, 2, '#ffd257');
+      if (drift) {                                                              // punkty wszystkich, a u góry bieżąca seria i mnożnik
+        px(2, 2, 24, 29, '#15121ccc');
+        [...cars].sort((a, b) => b.pts - a.pts).forEach((c, i) => { px(4, 4 + i * 7, 3, 5, c.c[0]); digits(cx, c.pts, 9, 4 + i * 7, c.me ? '#ffd257' : '#f4efe2'); });
+        const n = Math.round(me.chain);
+        if (n > 0 && phase === 'race') {
+          const w = String(n).length * 8, x = 80 - (w + 18) / 2;
+          px(x - 4, 4, w + 25, 18, '#15121ccc'); digits(cx, n, x, 7, '#ffd257', 2); digits(cx, 'x' + times(me), x + w + 6, 9, '#6fd0e8');
+          px(x, 19, Math.round((w + 17) * clamp(me.rest / REST, 0, 1)), 1, '#6fd0e8');
+        } else if (flash > 0) for (let i = 0; i < 3; i++) px(76 + i * 4, 10 - i % 2 * 3, 2, 2, '#ffd257');
+      }
       if (phase === 'ready') for (let i = 0; i < 3; i++) { px(56 + i * 17, 40, 14, 14, '#15121c'); px(58 + i * 17, 42, 10, 10, clock < 2.4 - (i + 1) * 0.6 ? '#ffd257' : '#4a4458'); }
-      if (phase === 'end') { px(58, 56, 44, 50, '#15121c'); digits(cx, place, 68, 61, place < 3 ? '#ffd257' : '#ff8f7a', 8); const t = String(me.pts); px(58, 106, 44, 14, '#15121c'); digits(cx, t, 80 - t.length * 4, 107, '#f4efe2', 2); }
+      if (phase === 'end') { px(58, 56, 44, 50, '#15121c'); digits(cx, place, 68, 61, place < 3 ? '#ffd257' : '#ff8f7a', 8); if (drift) { const t = String(me.pts); px(58, 106, 44, 14, '#15121c'); digits(cx, t, 80 - t.length * 4, 107, '#f4efe2', 2); } }
     }
     return { reset, update, draw, optionChanged: reset };
   },
