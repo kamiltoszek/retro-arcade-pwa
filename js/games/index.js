@@ -11,4 +11,5 @@ import rubiez from './rubiez.js';
 import kregi from './kregi.js';
 import strike from './strike.js';
 import glebina from './glebina.js';
-export default [snake, nurt, alien, kret, latarnik, cegly, resoraki, kopanina, rubiez, kregi, strike, glebina];
+import wyraj from './wyraj.js';
+export default [snake, nurt, alien, kret, latarnik, cegly, resoraki, kopanina, rubiez, kregi, strike, glebina, wyraj];
