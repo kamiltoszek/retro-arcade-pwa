@@ -27,6 +27,10 @@ Joystick (albo krzyżak, do wyboru osobno w każdej grze) i przycisk A, albo pal
 
 Wibracje włącza się i wyłącza w menu oraz na ekranie startu i pauzy. Działają na Androidzie. Safari na iPhonie nie udostępnia ich stronom, więc przełącznik jest tam ukryty.
 
+## Aplikacja na Androida
+
+Te same gry w paczce APK. Budowanie: [mobile/README.md](mobile/README.md).
+
 ## Nowa gra
 
 Architektura, kontrakt gry, lista kroków i sposób testowania są w [AGENTS.md](AGENTS.md).

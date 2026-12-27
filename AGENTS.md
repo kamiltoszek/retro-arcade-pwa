@@ -22,6 +22,7 @@ Interfejs, komentarze i commity są po polsku, z pełnymi znakami diakrytycznymi
 | `tools/strike.mjs` | Test zasad Tactical Strike: mapa, ładunek, rundy botów i zapis; uruchamiaj po każdej zmianie w tej grze |
 | `tools/glebina.mjs` | Test zasad Głębiny: wyprzedzenie, torpedy, bomby, prąd, port i zapis; uruchamiaj po każdej zmianie w tej grze |
 | `sw.js` | Service worker: najpierw cache, wersja w `CACHE`, lista plików w `ASSETS` |
+| `mobile/` | Aplikacja na Androida (Capacitor), jedyne miejsce z zależnościami i budowaniem. Pliki gier bierze z `ASSETS` w `sw.js`. Opis: `mobile/README.md` |
 
 Stany powłoki: `list` → `ready` → `run` ⇄ `pause` → `over`. `update` działa tylko w `run`, a `draw` zawsze, także przed startem i po końcu gry.
 

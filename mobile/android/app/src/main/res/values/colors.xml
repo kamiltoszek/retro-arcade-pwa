@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ikona_tlo">#C4CF9A</color>
+    <color name="obudowa">#2A2D33</color>
+    <!-- jak kolor bg w style.css; wersja ciemna w values-night -->
+    <color name="tlo">#E9E6DF</color>
+</resources>
