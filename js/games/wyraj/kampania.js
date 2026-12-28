@@ -32,10 +32,12 @@ export function settle(C) {
   if (C.n === ISLES.length) { C.end = 'won'; C.pts += Math.round(C.pool * 2 * (1 + C.lvl * 0.5)); }
   else if (C.pool < MIN) C.end = 'lost'; else plan(C);
 }
-// Zapis v1 to sama wyspa, v2 nie zna sojuszy.
+// Zapis v1 to sama wyspa, v2 nie zna sojuszy, a v3 miał rudę zamiast specjalizacji.
 export function migrate(d, v) {
   const C = v === 1 ? d && { ...newCamp({ lvl: d.lvl, god: d.gods?.[0]?.id }), pool: START - 10, S: { ...d, str: 1 } } : d;
-  return C?.S?.gods ? { ...C, S: { ...C.S, pacts: [], offer: null, hush: 0, gods: C.S.gods.map(G => ({ ...G, ask: 0, grudge: false, out: false })) } } : C;
+  if (!Array.isArray(C?.S?.gods) || !Array.isArray(C.S.sec)) return C;
+  const S = { ...C.S, sec: C.S.sec.map(({ ore, ...s }) => ({ ...s, spec: ore === 3 ? 'kuznia' : '' })) };
+  return { ...C, S: v > 2 ? S : { ...S, pacts: [], offer: null, hush: 0, gods: S.gods.map(G => ({ ...G, ask: 0, grudge: false, out: false })) } };
 }
 export function valid(C) {
   const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;

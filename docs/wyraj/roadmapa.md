@@ -30,3 +30,9 @@ Strategia czasu rzeczywistego w duchu klasyki z Amigi: bogowie, grody i epoki. N
 - [x] Dwóch i trzech rywali
 - [x] Sojusze i zdrady, różne charaktery rywali
 - [x] Docinki bogów
+
+## Faza 4: specjalizacje i widoczna technika
+
+- [x] Specjalizacje grodów: krąg, ruda, gaj
+- [x] Po ostatniej epoce badacze wracają do wolnych
+- [x] Epoka i rodzaj broni widoczne na mapie i w panelu
