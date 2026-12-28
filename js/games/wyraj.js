@@ -3,13 +3,14 @@ import * as w from './wyraj/wyspa.js';
 import * as k from './wyraj/kampania.js';
 import { TALK, ask, betray, pact } from './wyraj/sojusze.js';
 import * as widok from './wyraj/widok.js';
+import { BUILD } from './wyraj/rysunki.js';
 import * as odlot from './wyraj/odlot.js';
 import { button, C } from './rubiez/ui.js';
 
 export default {
   id: 'wyraj', title: 'WYRAJ', tagline: 'strategia: bogowie i grody',
   help: 'rozdziel ludziom pracę, wyślij wojsko i zdobądź pięć wysp',
-  touch: 'aim', action: 'wybierz', more: ['armia', 'cud'], saves: 3, migrate: k.migrate,
+  touch: 'aim', action: 'wybierz', more: ['armia', 'cud'], saves: 4, migrate: k.migrate,
   options: [
     { key: 'god', label: 'Bóg', def: 0, values: w.GODS.map((g, i) => [i, g.name]) },
     { key: 'lvl', label: 'Rywale', def: 1, values: [[0, 'łagodni'], [1, 'zawzięci'], [2, 'srodzy']] },
@@ -23,13 +24,13 @@ export default {
     ['#5d9a4a', '3 4 3 3 #f0c9a4,2 7 5 4 #ff6b57,7 2 1 9 #e3e8d6,10 7 4 2 #ffcf5a', 'wojsko: ustaw liczbę, potem dotknij celu'],
     ['#5d9a4a', '3 7 10 6 #8a5f38,8 0 3 4 #fff2b0,6 3 3 4 #fff2b0', 'modły dają cud, inny dla każdego boga'],
     ['#5d9a4a', '4 3 8 6 #5fc7b5,5 9 6 2 #5fc7b5,7 11 2 2 #5fc7b5,7 4 2 7 #0a0d18,5 6 6 1 #0a0d18', 'tarcza: sojusznik. pakt trwa minutę'],
-    ['#2f3563', '3 4 3 2 #e3e8d6,1 3 2 1 #e3e8d6,6 4 1 1 #f2b84b,9 9 3 2 #b9c4dd,7 11 2 1 #b9c4dd,12 9 1 1 #f2b84b', 'ptaki to ludzie w zapasie na dalsze wyspy'],
+    ['#5d9a4a', '1 6 2 7 #aab2ba,5 6 2 7 #8c949d,1 4 6 2 #c9d3dd,11 9 1 4 #6b4a2b,9 4 5 5 #2c6b3a,10 3 3 2 #3f8a4c', 'krąg, gaj i ruda: praca o połowę szybsza'],
   ],
 
   create(api) {
     let wasA, wasB, wasC, point, down, hold, heldB, saveT, stick, focus, noteT, lock, outro, meet;
     const A = {
-      C: null, S: null, left: 0, sel: 0, mode: false, n: 1, t: 0, note: '', fx: [], talk: null,
+      C: null, S: null, left: 0, sel: 0, mode: false, n: 1, t: 0, note: '', fx: [], talk: null, up: {},
       click() { api.beep(400, 430, 20, 'square', 0.03); },
       land() { k.landing(A.C); api.beep(220, 660, 400, 'triangle', 0.07); api.buzz('place'); enter(); store(); },
       tap(i) {
@@ -61,7 +62,7 @@ export default {
       const S = A.S, my = e.g === S.me, c = e.g !== undefined ? w.GODS[S.gods[e.g].id].col : C.text;
       if (e.k === 'fall') { burst(e.i, c); if (my) { say('gród zdobyty', 4); api.beep(330, 880, 400, 'triangle', 0.08); api.buzz('level'); talk(e.old, 'traci'); } else if (e.old === S.me) { talk(e.g, 'bierze'); say('straciliśmy gród', 4); api.beep(300, 70, 500, 'sawtooth', 0.07); api.buzz('hurt'); } }
       else if (e.k === 'found') { if (my) { burst(e.i, c); say('założono gród'); api.beep(330, 520, 200, 'triangle', 0.06); api.buzz('pick'); } }
-      else if (e.k === 'epoka') { if (my) { say(`nowa epoka: ${w.ERAS[S.gods[e.g].tech].name}`, 4); api.beep(440, 990, 350, 'triangle', 0.08); api.buzz('level'); } else { say(`${name(e.g)} ma epokę: ${w.ERAS[S.gods[e.g].tech].name}`); if (!A.talk) talk(e.g, 'epoka'); } }
+      else if (e.k === 'epoka') { A.up[e.g] = BUILD; if (my) { A.up.me = 4; say(w.last(S.gods[e.g]) ? 'wszystko odkryte: badacze są znowu wolni' : `nowa epoka: ${w.ERAS[S.gods[e.g].tech].name}`, 5); api.beep(440, 990, 350, 'triangle', 0.08); api.buzz('level'); } else { say(`${name(e.g)} ma epokę: ${w.ERAS[S.gods[e.g].tech].name}`); if (!A.talk) talk(e.g, 'epoka'); } }
       else if (e.k === 'bron') api.beep(1200, 900, 40, 'triangle', 0.02);
       else if (e.k === 'wiara') { say('cud gotowy'); api.beep(600, 1200, 300, 'sine', 0.06); api.buzz('pick'); }
       else if (e.k === 'alarm') { say(`${name(e.g)} idzie na twój gród`, 4); burst(e.i, C.red); api.beep(700, 500, 260, 'square', 0.05); api.buzz('warn'); }
@@ -86,7 +87,7 @@ export default {
     // Wyspa albo zaświaty, zależnie od stanu kampanii. Palec trzymany przy zmianie ekranu niczego na nowym nie naciska.
     function enter() {
       const S = A.S = A.C.S;
-      Object.assign(A, { sel: S ? Math.max(0, S.sec.findIndex(s => s.own === S.me)) : 0, mode: false, n: 1, note: '', fx: [], talk: null, sure: null, left: k.WAIT });
+      Object.assign(A, { sel: S ? Math.max(0, S.sec.findIndex(s => s.own === S.me)) : 0, mode: false, n: 1, note: '', fx: [], talk: null, up: {}, sure: null, left: k.WAIT });
       wasA = wasB = wasC = true; down = heldB = null; hold = 0; saveT = 4; focus = S ? 's' + A.sel : 'start'; noteT = 0; outro = 0; meet = S && S.t < 1 ? 0.8 : 0; lock = S ? 0 : 0.6; api.score(k.score(A.C));
     }
     function begin(camp) { A.C = camp; A.t = 0; point = null; stick = false; enter(); }
@@ -113,7 +114,7 @@ export default {
       if (A.note && (noteT -= dt) <= 0) { A.note = ''; A.sure = null; }
       if (A.talk && (A.talk.t -= dt) <= 0) A.talk = null;
       if (S && meet > 0 && (meet -= dt) <= 0) talk(1, 'start');
-      for (const f of A.fx) f.t += dt; A.fx = A.fx.filter(f => f.t < f.max);
+      for (const f of A.fx) f.t += dt; A.fx = A.fx.filter(f => f.t < f.max); for (const g in A.up) A.up[g] -= dt;
       if (outro > 0) { if ((outro -= dt) <= 0) finish(); return; }
       if ((lock -= dt) > 0) { point = input.point && { ...input.point }; wasA = input.action; return; }
       touch(input.point);

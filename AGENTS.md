@@ -16,13 +16,13 @@ Interfejs, komentarze i commity są po polsku, z pełnymi znakami diakrytycznymi
 | `js/games/kregi/` | Moduły Kręgów: dane, bitwa (`pole.js`), kampania (`gmina.js`), rysunki, ekrany. Tekst i przyciski biorą z `rubiez/ui.js`. Plany faz: `docs/kregi/` |
 | `js/games/strike/` | Moduły Tactical Strike: dane i ceny, mapa z widocznością i szukaniem drogi, runda z botami (`walka.js`), pole walki z perspektywą, dniem i nocą (`bryly.js`), paski i sklep (`rysunki.js`) oraz osobny wygląd retro (`retro.js`, napisy z `rubiez/ui.js`) |
 | `js/games/glebina/` | Moduły Głębiny: patrol z konwojem, eskortą, torpedami i bombami (`morze.js`), peryskop, mapa, przekrój i port (`widoki.js`, napisy z `rubiez/ui.js`) |
-| `js/games/wyraj/` | Moduły Wyraju: wyspa z pracą, marszami, oblężeniami, cudami i rywalami (`wyspa.js`), charaktery, docinki i sojusze (`sojusze.js`), pula ludzi i pięć wysp (`kampania.js`), mapa i panel (`widok.js`), ekran między wyspami (`odlot.js`); przyciski z `rubiez/ui.js`. Plany faz: `docs/wyraj/` |
+| `js/games/wyraj/` | Moduły Wyraju: wyspa z pracą, marszami, oblężeniami, cudami i rywalami (`wyspa.js`), charaktery, docinki i sojusze (`sojusze.js`), pula ludzi i pięć wysp (`kampania.js`), mapa i panel (`widok.js`), ludzie, broń i grody epok (`rysunki.js`), ekran między wyspami (`odlot.js`); przyciski z `rubiez/ui.js`. Plany faz: `docs/wyraj/` |
 | `tools/smoke.mjs` | Test wszystkich gier bez przeglądarki |
 | `tools/rubiez.mjs` | Test zasad Rubieży; uruchamiaj po każdej zmianie w tej grze |
 | `tools/kregi.mjs` | Test zasad Kręgów i całych kampanii przez przyciski; uruchamiaj po każdej zmianie w tej grze i w `rubiez/ui.js` |
 | `tools/strike.mjs` | Test zasad Tactical Strike: mapa, ładunek, rundy botów i zapis; uruchamiaj po każdej zmianie w tej grze |
 | `tools/glebina.mjs` | Test zasad Głębiny: wyprzedzenie, torpedy, bomby, prąd, port i zapis; uruchamiaj po każdej zmianie w tej grze |
-| `tools/wyraj.mjs` | Test zasad Wyraju: praca, marsze, oblężenia, cuda, sojusze, kampania, sterowanie i zapis; uruchamiaj po każdej zmianie w tej grze i w `rubiez/ui.js` |
+| `tools/wyraj.mjs` | Test zasad Wyraju: praca, specjalizacje, marsze, oblężenia, cuda, sojusze, kampania, sterowanie i zapis; uruchamiaj po każdej zmianie w tej grze i w `rubiez/ui.js` |
 | `sw.js` | Service worker: najpierw cache, wersja w `CACHE`, lista plików w `ASSETS` |
 | `mobile/` | Aplikacja na Androida (Capacitor), jedyne miejsce z zależnościami i budowaniem. Pliki gier bierze z `ASSETS` w `sw.js`. Opis: `mobile/README.md` |
 

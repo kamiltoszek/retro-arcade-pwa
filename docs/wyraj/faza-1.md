@@ -2,7 +2,7 @@
 
 ## Decyzje
 - **Stan to czysty JSON** w `wyspa.js`; `step(S, dt)` zwraca zdarzenia, a dźwięki i napisy robi `wyraj.js`.
-- **Badania, broń i wiara są wspólne** dla wszystkich grodów boga. Osobno liczą się tylko ludzie, mury i ruda.
+- **Badania, broń i wiara są wspólne** dla wszystkich grodów boga. Osobno liczą się tylko ludzie, mury i specjalizacja ziemi.
 - **Wojsko** bierze najlepszą broń. W wolnym sektorze zakłada gród, a po zdobyciu cudzego przejmuje 30% jego ludzi.
 - **Rywal** gra według tych samych zasad; poziom zmienia tempo decyzji, przyrost, pracę i ostrożność. Z czasem atakuje śmielej, więc partia nie utknie.
 - **Rekordy** osobno dla każdego boga i poziomu, bo cuda różnią się siłą.
